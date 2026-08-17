@@ -4,8 +4,20 @@ import os
 MSX_HOST = os.environ.get('RENDER_EXTERNAL_URL') or os.environ.get('MSX_HOST')
 MONGODB_URL = os.environ.get('MONGODB_URL')
 MONGODB_COLLECTION = os.environ.get('MONGODB_COLLECTION') or 'kp'
+POSTGRES_URL = os.environ.get('POSTGRES_URL') or os.environ.get('DATABASE_URL')
 SQLITE_URL = os.environ.get('SQLITE_URL') or './kp-sqlite.db'
-IS_SQLITE = (MONGODB_URL is None or len(MONGODB_URL) == 0) and len(SQLITE_URL) > 0
+
+
+def _default_db_backend():
+    if POSTGRES_URL:
+        return 'postgres'
+    if MONGODB_URL:
+        return 'mongo'
+    return 'sqlite'
+
+
+# postgres, mongo or sqlite; by default whichever connection string is filled in
+DB_BACKEND = os.environ.get('DB_BACKEND') or _default_db_backend()
 PORT = int(os.environ.get('PORT', 10000))
 PLAYER = os.environ.get('PLAYER') or 'https://slonopot.github.io/msx-hlsx/hlsx.html'
 ALTERNATIVE_PLAYER = os.environ.get('ALTERNATIVE_PLAYER') or 'http://msx.benzac.de/plugins/html5x.html'

@@ -1,4 +1,5 @@
 import traceback
+from contextlib import asynccontextmanager
 
 import uvicorn
 from brotli_asgi import BrotliMiddleware
@@ -14,8 +15,18 @@ from models.Content import Content
 from models.Device import Device
 from models.KinoPub import KinoPub
 from util import msx, proxy
+from util.db import close_db, get_db
 
-app = FastAPI()
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # fail on a broken database url at boot instead of on the first request
+    await get_db()
+    yield
+    await close_db()
+
+
+app = FastAPI(lifespan=lifespan)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=['*'],
@@ -70,11 +81,11 @@ async def auth(request: Request, call_next):
         result.headers['Access-Control-Allow-Origin'] = '*'
         return result
 
-    request.state.device = Device.by_id(device_id)
+    request.state.device = await Device.by_id(device_id)
     if request.state.device is None and device_id is not None:
-        request.state.device = Device.create(device_id)
+        request.state.device = await Device.create(device_id)
     if request.state.device is not None and request.state.device.user_agent is None and (ua := request.headers.get('user-agent')) is not None:
-        request.state.device.update_user_agent(ua)
+        await request.state.device.update_user_agent(ua)
 
     try:
         real_ip = extract_real_ip(request)
@@ -123,7 +134,7 @@ async def menu(request: Request):
 
     categories = await request.state.device.kp.get_content_categories()
     if categories is None:
-        request.state.device.delete()
+        await request.state.device.delete()
         return msx.unregistered_menu()
     categories += Category.static_categories()
     for category in categories:
@@ -138,7 +149,7 @@ async def registration(request: Request):
         return msx.already_registered()
     else:
         user_code, device_code = await KinoPub.get_codes()
-        request.state.device.update_code(device_code)
+        await request.state.device.update_code(device_code)
         return msx.registration(user_code)
 
 
@@ -150,7 +161,7 @@ async def check_registration(request: Request):
             return msx.delay_registration_check()
         else:
             return msx.code_not_entered()
-    request.state.device.update_tokens(result['access_token'], result['refresh_token'])
+    await request.state.device.update_tokens(result['access_token'], result['refresh_token'])
     await request.state.device.notify()
     return msx.restart()
 
@@ -413,21 +424,21 @@ async def settings_toggle_proxy(request: Request, setting: str):
 
 @app.post(ENDPOINT + '/settings/toggle_menu_entry/{menu_entry}')
 async def toggle_menu_entry(request: Request, menu_entry :str):
-    current_state = request.state.device.toggle_menu_entry(menu_entry)
+    current_state = await request.state.device.toggle_menu_entry(menu_entry)
     update = msx.update_panel(menu_entry, msx.stamp(current_state))
     return update
 
 
 @app.post(ENDPOINT + '/settings/poster/set/{poster_size}/{poster_proxy}')
 async def set_poster_settings(request: Request, poster_size :str, poster_proxy: str):
-    request.state.device.set_poster_settings(poster_size, poster_proxy)
+    await request.state.device.set_poster_settings(poster_size, poster_proxy)
     update = msx.restart()
     return update
 
 
 @app.post(ENDPOINT + '/settings/reset_menu')
 async def toggle_menu_entry(request: Request):
-    request.state.device.reset_menu()
+    await request.state.device.reset_menu()
     return msx.restart()
 
 # Errors
@@ -446,7 +457,7 @@ async def too_old(request: Request):
 async def proxy_req(request: Request):
     url = request.query_params.get('url')
     try:
-        proxy.check_url(url)
+        await proxy.check_url(url)
         real_ip = extract_real_ip(request)
         code, content_type, contents = await proxy.get(url, real_ip=real_ip)
     except:

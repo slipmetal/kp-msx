@@ -1,4 +1,4 @@
-from pymongo import MongoClient
+from pymongo import AsyncMongoClient
 
 from util.db.base import Database, DeviceRecord, DeviceRepository, DomainRepository
 
@@ -8,36 +8,37 @@ class MongoDeviceRepository(DeviceRepository):
     def __init__(self, collection):
         self._collection = collection
 
-    def get(self, device_id):
-        return self._to_record(self._collection.find_one({'id': device_id}))
+    async def get(self, device_id):
+        document = await self._collection.find_one({'id': device_id})
+        return self._to_record(document)
 
-    def create(self, device):
-        self._collection.insert_one(self._to_document(device))
+    async def create(self, device):
+        await self._collection.insert_one(self._to_document(device))
         return device
 
-    def set_code(self, device_id, code):
-        self._update(device_id, {'code': code})
+    async def set_code(self, device_id, code):
+        await self._update(device_id, {'code': code})
 
-    def set_tokens(self, device_id, token, refresh):
-        self._update(device_id, {'token': token, 'refresh': refresh})
+    async def set_tokens(self, device_id, token, refresh):
+        await self._update(device_id, {'token': token, 'refresh': refresh})
 
-    def rotate_tokens(self, old_token, token, refresh):
-        self._collection.update_one(
+    async def rotate_tokens(self, old_token, token, refresh):
+        await self._collection.update_one(
             {'token': old_token},
             {'$set': {'token': token, 'refresh': refresh}}
         )
 
-    def set_user_agent(self, device_id, user_agent):
-        self._update(device_id, {'user_agent': user_agent})
+    async def set_user_agent(self, device_id, user_agent):
+        await self._update(device_id, {'user_agent': user_agent})
 
-    def set_settings(self, device_id, settings):
-        self._update(device_id, {'settings': settings})
+    async def set_settings(self, device_id, settings):
+        await self._update(device_id, {'settings': settings})
 
-    def delete(self, device_id):
-        self._collection.delete_one({'id': device_id})
+    async def delete(self, device_id):
+        await self._collection.delete_one({'id': device_id})
 
-    def _update(self, device_id, fields):
-        self._collection.update_one({'id': device_id}, {'$set': fields})
+    async def _update(self, device_id, fields):
+        await self._collection.update_one({'id': device_id}, {'$set': fields})
 
     @staticmethod
     def _to_document(device):
@@ -69,11 +70,12 @@ class MongoDomainRepository(DomainRepository):
     def __init__(self, collection):
         self._collection = collection
 
-    def exists(self, domain):
-        return self._collection.find_one({'domain': domain}) is not None
+    async def exists(self, domain):
+        document = await self._collection.find_one({'domain': domain})
+        return document is not None
 
-    def add(self, domain):
-        self._collection.update_one(
+    async def add(self, domain):
+        await self._collection.update_one(
             {'domain': domain},
             {'$setOnInsert': {'domain': domain}},
             upsert=True
@@ -83,8 +85,16 @@ class MongoDomainRepository(DomainRepository):
 class MongoDatabase(Database):
 
     def __init__(self, url, database_name):
-        self._client = MongoClient(url)
-        database = self._client[database_name]
+        self._url = url
+        self._database_name = database_name
+        self._client = None
+        self._devices = None
+        self._domains = None
+
+    async def connect(self):
+        # AsyncMongoClient binds to the running loop, so it is built here and not in __init__
+        self._client = AsyncMongoClient(self._url)
+        database = self._client[self._database_name]
         self._devices = MongoDeviceRepository(database['devices'])
         self._domains = MongoDomainRepository(database['domains'])
 
@@ -96,5 +106,6 @@ class MongoDatabase(Database):
     def domains(self):
         return self._domains
 
-    def close(self):
-        self._client.close()
+    async def close(self):
+        if self._client is not None:
+            await self._client.close()

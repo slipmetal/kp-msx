@@ -17,35 +17,35 @@ class DeviceRecord:
 class DeviceRepository(ABC):
 
     @abstractmethod
-    def get(self, device_id: str) -> 'DeviceRecord | None':
+    async def get(self, device_id: str) -> 'DeviceRecord | None':
         """Device by its MSX id, None when it was never seen."""
 
     @abstractmethod
-    def create(self, device: DeviceRecord) -> DeviceRecord:
+    async def create(self, device: DeviceRecord) -> DeviceRecord:
         """Store a new device and return it back."""
 
     @abstractmethod
-    def set_code(self, device_id: str, code: str) -> None:
+    async def set_code(self, device_id: str, code: str) -> None:
         """Store the device code issued for the pending registration."""
 
     @abstractmethod
-    def set_tokens(self, device_id: str, token: str, refresh: str) -> None:
+    async def set_tokens(self, device_id: str, token: str, refresh: str) -> None:
         """Store a token pair for the device with the given id."""
 
     @abstractmethod
-    def rotate_tokens(self, old_token: str, token: str, refresh: str) -> None:
+    async def rotate_tokens(self, old_token: str, token: str, refresh: str) -> None:
         """Replace a token pair, looking the device up by its old access token."""
 
     @abstractmethod
-    def set_user_agent(self, device_id: str, user_agent: str) -> None:
+    async def set_user_agent(self, device_id: str, user_agent: str) -> None:
         ...
 
     @abstractmethod
-    def set_settings(self, device_id: str, settings: dict) -> None:
+    async def set_settings(self, device_id: str, settings: dict) -> None:
         ...
 
     @abstractmethod
-    def delete(self, device_id: str) -> None:
+    async def delete(self, device_id: str) -> None:
         ...
 
 
@@ -53,11 +53,11 @@ class DomainRepository(ABC):
     """Allowlist of domains the /msx/proxy endpoint is willing to fetch."""
 
     @abstractmethod
-    def exists(self, domain: str) -> bool:
+    async def exists(self, domain: str) -> bool:
         ...
 
     @abstractmethod
-    def add(self, domain: str) -> None:
+    async def add(self, domain: str) -> None:
         """Idempotent: adding a known domain is not an error."""
 
 
@@ -74,5 +74,8 @@ class Database(ABC):
     def domains(self) -> DomainRepository:
         ...
 
-    def close(self) -> None:
-        pass
+    async def connect(self) -> None:
+        """Open connections and bring the schema up to date."""
+
+    async def close(self) -> None:
+        ...

@@ -226,7 +226,8 @@ class KinoPub:
             if result.get('error') is not None:
                 return False
 
-            get_db().devices.rotate_tokens(self.token, result['access_token'], result['refresh_token'])
+            db = await get_db()
+            await db.devices.rotate_tokens(self.token, result['access_token'], result['refresh_token'])
             self.token = result['access_token']
             self.refresh = result['refresh_token']
 

@@ -1,3 +1,5 @@
+import asyncio
+import traceback
 from re import RegexFlag
 from urllib.parse import urlparse, urlencode
 import aiohttp
@@ -6,20 +8,71 @@ from util.db import get_db
 import re
 
 
+class Allowlist:
+    """
+    In-memory view of the proxied domains. Rendering builds proxy urls from
+    synchronous code and would otherwise write to the database once per poster
+    and once per video url, so new domains are persisted in the background and
+    the database is only read when a domain is missing from memory.
+    """
+
+    def __init__(self):
+        self._domains = set()
+        self._writes = set()
+
+    async def contains(self, domain):
+        if domain in self._domains:
+            return True
+
+        db = await get_db()
+        if not await db.domains.exists(domain):
+            return False
+
+        self._domains.add(domain)
+        return True
+
+    def add(self, domain):
+        if domain in self._domains:
+            return
+        self._domains.add(domain)
+        self._persist(domain)
+
+    def _persist(self, domain):
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+
+        task = loop.create_task(self._write(domain))
+        self._writes.add(task)
+        task.add_done_callback(self._writes.discard)
+
+    @staticmethod
+    async def _write(domain):
+        try:
+            db = await get_db()
+            await db.domains.add(domain)
+        except Exception:
+            traceback.print_exc()
+
+
+allowlist = Allowlist()
+
+
 def make_proxy_url(url):
     domain = urlparse(url).netloc
     remember_domain(domain)
     return f'{config.MSX_HOST}/msx/proxy?' + urlencode({'url': url})
 
-def domain_exists(domain):
-    return get_db().domains.exists(domain)
+async def domain_exists(domain):
+    return await allowlist.contains(domain)
 
 def remember_domain(domain):
-    get_db().domains.add(domain)
+    allowlist.add(domain)
 
-def check_url(url):
+async def check_url(url):
     domain = urlparse(url).netloc
-    if not domain_exists(domain):
+    if not await domain_exists(domain):
         raise Exception('Unknown domain')
     return True
 
