@@ -9,7 +9,7 @@ from models.Folder import Folder
 from models.Genre import Genre
 from models.Media import Media
 from models.Reference import Reference
-from util import db
+from util.db import get_db
 from util.msx import LENNY
 
 
@@ -173,10 +173,9 @@ class KinoPub:
     async def toggle_bookmark(self, content_id, folder_id):
         await self.api('/bookmarks/toggle-item', {'item': content_id, 'folder': folder_id}, method='POST')
 
-    async def get_current_device_info(self):
+    async def get_current_device_id(self):
         data = await self.api('/device/info')
-        from models.Device import Device
-        return Device(data.get('device', {}))
+        return data.get('device', {}).get('id')
 
     FOURK_SETTING = 'support4k'
     HEVC_SETTING = 'supportHevc'
@@ -227,7 +226,7 @@ class KinoPub:
             if result.get('error') is not None:
                 return False
 
-            db.update_tokens(self.token, result['access_token'], result['refresh_token'])
+            get_db().devices.rotate_tokens(self.token, result['access_token'], result['refresh_token'])
             self.token = result['access_token']
             self.refresh = result['refresh_token']
 

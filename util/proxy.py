@@ -2,7 +2,7 @@ from re import RegexFlag
 from urllib.parse import urlparse, urlencode
 import aiohttp
 import config
-from util import db
+from util.db import get_db
 import re
 
 
@@ -12,13 +12,10 @@ def make_proxy_url(url):
     return f'{config.MSX_HOST}/msx/proxy?' + urlencode({'url': url})
 
 def domain_exists(domain):
-    if db.get_domain(domain) is None:
-        return False
-    return True
+    return get_db().domains.exists(domain)
 
 def remember_domain(domain):
-    if not domain_exists(domain):
-        db.add_domain(domain)
+    get_db().domains.add(domain)
 
 def check_url(url):
     domain = urlparse(url).netloc
