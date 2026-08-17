@@ -1,17 +1,19 @@
-app = "kp-msx"
+# fly.toml app configuration file generated for kp-msx-dawn-hill-9104 on 2026-08-16T21:39:51+04:00
+#
+# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
+#
 
 [processes]
-app = "uvicorn api:app --host 0.0.0.0 --port 10000"
+  app = 'uvicorn api:app --host 0.0.0.0 --port 10000'
 
 [http_service]
-auto_start_machines = true
-auto_stop_machines = true
-force_https = true
-internal_port = 10000
-min_machines_running = 0
-processes = [ "app" ]
+  internal_port = 10000
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  processes = ['app']
 
 [[vm]]
-cpu_kind = "shared"
-cpus = 1
-memory_mb = 256
+  cpu_kind = 'shared'
+  cpus = 1
+  memory_mb = 256
