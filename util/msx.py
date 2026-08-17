@@ -1,8 +1,11 @@
 from urllib.parse import urlencode
 import config
 from config import ALTERNATIVE_PLAYER
-from models.DeviceSettings import DeviceSettings
 from util.proxy import make_proxy_url
+
+# Models import this module to render themselves, so nothing from models may be
+# imported here at module level: annotations stay quoted and the few models this
+# module needs are imported inside the functions that use them.
 
 LENNY =  "¯\\_(ツ)_/¯"
 SAD_LENNY = "(◡︵◡)"
