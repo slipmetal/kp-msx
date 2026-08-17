@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Virtualenvs
+venv/
+.venv/
+env/
+
+# Local SQLite database, see SQLITE_URL
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local environment
+.env
