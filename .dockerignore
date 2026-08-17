@@ -1,0 +1,20 @@
+# Local virtualenvs: windows binaries, useless in the image and far bigger than the project
+.venv/
+venv/
+env/
+install/
+
+.git/
+.gitignore
+.idea/
+
+__pycache__/
+*.py[cod]
+
+# Local SQLite database, see SQLITE_URL
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+.env

@@ -10,6 +10,10 @@ DEVICE_COLUMNS = 'id, code, refresh, token, settings, user_agent'
 # Two machines booting at once would otherwise race on CREATE TABLE
 MIGRATION_LOCK_ID = 8264051
 
+# a handful of TVs has no use for asyncpg's default of ten open connections
+POOL_MIN_SIZE = 1
+POOL_MAX_SIZE = 5
+
 
 class PostgresDeviceRepository(DeviceRepository):
 
@@ -105,7 +109,12 @@ class PostgresDatabase(Database):
         self._domains = None
 
     async def connect(self):
-        self._pool = await asyncpg.create_pool(self._url, init=self._init_connection)
+        self._pool = await asyncpg.create_pool(
+            self._url,
+            min_size=POOL_MIN_SIZE,
+            max_size=POOL_MAX_SIZE,
+            init=self._init_connection
+        )
         await self._migrate()
         self._devices = PostgresDeviceRepository(self._pool)
         self._domains = PostgresDomainRepository(self._pool)
