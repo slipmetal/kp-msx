@@ -8,6 +8,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from starlette.middleware.gzip import GZipMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, FileResponse, Response
+from starlette.staticfiles import StaticFiles
 
 import config
 from models.Category import Category
@@ -22,6 +23,8 @@ from util.db import close_db, get_db
 async def lifespan(app: FastAPI):
     # fail on a broken database url at boot instead of on the first request
     await get_db()
+    if not config.BUNDLED_PLAYER:
+        print(f'No player in ./{config.PLAYER_DIR}, playback falls back to {config.PLAYER}')
     yield
     await close_db()
 
@@ -39,11 +42,9 @@ app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(BrotliMiddleware, minimum_size=1000)
 
 ENDPOINT = '/msx'
+# only the device endpoints below ENDPOINT go through the auth middleware, so the static
+# pages and the player need no entry here
 UNAUTHORIZED = [
-    '/',
-    '/subtitleShifter',
-    '/paging.html',
-    '/paging.js',
     ENDPOINT + '/start.json',
     ENDPOINT + '/proxy'
 ]
@@ -62,37 +63,39 @@ def extract_real_ip(request):
 async def auth(request: Request, call_next):
     if request.method == 'OPTIONS':
         return await call_next(request)
-    device_id = request.query_params.get('id')
 
-    if device_id is None and str(request.url.path) not in UNAUTHORIZED:
-        result = JSONResponse({
-            'response': {
-                'status': 200,
-                'data': {'action': 'warn:ID не может быть пустым'}
-            }
-        })
-        result.headers['Access-Control-Allow-Credentials'] = 'true'
-        result.headers['Access-Control-Allow-Origin'] = '*'
-        return result
+    if request.url.path.startswith(ENDPOINT + '/'):
+        device_id = request.query_params.get('id')
 
-    if device_id == '{ID}' and str(request.url.path) not in UNAUTHORIZED:
-        result = JSONResponse(msx.unsupported_version())
-        result.headers['Access-Control-Allow-Credentials'] = 'true'
-        result.headers['Access-Control-Allow-Origin'] = '*'
-        return result
+        if device_id is None and str(request.url.path) not in UNAUTHORIZED:
+            result = JSONResponse({
+                'response': {
+                    'status': 200,
+                    'data': {'action': 'warn:ID не может быть пустым'}
+                }
+            })
+            result.headers['Access-Control-Allow-Credentials'] = 'true'
+            result.headers['Access-Control-Allow-Origin'] = '*'
+            return result
 
-    request.state.device = await Device.by_id(device_id)
-    if request.state.device is None and device_id is not None:
-        request.state.device = await Device.create(device_id)
-    if request.state.device is not None and request.state.device.user_agent is None and (ua := request.headers.get('user-agent')) is not None:
-        await request.state.device.update_user_agent(ua)
+        if device_id == '{ID}' and str(request.url.path) not in UNAUTHORIZED:
+            result = JSONResponse(msx.unsupported_version())
+            result.headers['Access-Control-Allow-Credentials'] = 'true'
+            result.headers['Access-Control-Allow-Origin'] = '*'
+            return result
 
-    try:
-        real_ip = extract_real_ip(request)
-        if real_ip is not None and request.state.device is not None:
-            request.state.device.set_real_ip(real_ip)
-    except Exception as ex:
-        pass
+        request.state.device = await Device.by_id(device_id)
+        if request.state.device is None and device_id is not None:
+            request.state.device = await Device.create(device_id)
+        if request.state.device is not None and request.state.device.user_agent is None and (ua := request.headers.get('user-agent')) is not None:
+            await request.state.device.update_user_agent(ua)
+
+        try:
+            real_ip = extract_real_ip(request)
+            if real_ip is not None and request.state.device is not None:
+                request.state.device.set_real_ip(real_ip)
+        except Exception as ex:
+            pass
 
     try:
         result = await call_next(request)
@@ -463,6 +466,14 @@ async def proxy_req(request: Request):
     except:
         return Response(status_code=403)
     return Response(contents, code, media_type=content_type)
+
+
+# Player
+
+# a checkout without submodules has nothing to serve here, and StaticFiles would refuse
+# to mount a missing directory; config then points PLAYER at the hosted copy instead
+if config.BUNDLED_PLAYER:
+    app.mount('/player', StaticFiles(directory=config.PLAYER_DIR), name='player')
 
 
 if __name__ == '__main__':

@@ -37,7 +37,7 @@
 Поставьте последний (3.12 или около того) Python так, как умеете, базу по вкусу, и дальше как-то так:
 
 ```
-git clone https://github.com/slonopot/kp-msx
+git clone --recurse-submodules https://github.com/slonopot/kp-msx
 cd kp-msx
 python3.12 -m venv venv
 ./venv/bin/pip install -r requirements.txt
@@ -46,12 +46,18 @@ MONGODB_URL="ссылка на монго" MSX_HOST="http://ваш айпи:1234
 
 Если `http://{IP}:{PORT}/msx/start.json` отвечает, значит, все получилось.
 
+Плеер лежит в сабмодуле `player` и раздается самим сервером, чтобы воспроизведение не зависело от доступности github.io с телевизора. Если вы уже клонировали репозиторий без `--recurse-submodules`, доберите его командой `git submodule update --init`, иначе `http://{IP}:{PORT}/player/hlsx.html` не ответит и сервер молча откатится на копию, размещенную на github.io (о чем напишет в лог при старте).
+
 В аргумент MSX вписать айпи вашего сервера и порт (1234 в вашем случае) через двоеточие, например: `1.2.3.4:1234`.
 
 Можно кинуть на домен и прокинуть через nginx через proxy_pass. Для этого можно `--host 127.0.0.1`, `MSX_HOST="http://ваш домен"` и в конфиге сайта для nginx сделать, например, так:
 
 ```
     location /msx {
+        proxy_pass http://127.0.0.1:1234;
+    }
+
+    location /player {
         proxy_pass http://127.0.0.1:1234;
     }
 ```
@@ -98,7 +104,7 @@ MONGODB_URL="ссылка на монго" MSX_HOST="http://ваш айпи:1234
 | SQLITE_URL         | Путь к файлу SQLite, используется если не указаны ни постгрес, ни монго                                                                                                                                     | `./kp-sqlite.db` по умолчанию                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | DB_BACKEND         | Какую базу использовать, если заполнено несколько строк подключения. По умолчанию постгрес, иначе монго, иначе SQLite                                                                                       | `postgres`<br/>`mongo`<br/>`sqlite`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | PORT               | Порт, на котором будет запущен сервер, еслм запускать как `python api.py`, для uvicorn указывается отдельно. 10000 по умолчанию для render.com                                                              | `1234`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| PLAYER             | Плеер, который будет показывать кино. Для HLS нужен свой, для HTTP -- свой.                                                                                                                                 | [Стандартные](https://msx.benzac.de/wiki/index.php?title=Video/Audio_Plugin#:~:text=for%20more%20information.-,Examples,-%5Bedit%5D)<br/>HTTP: `http://msx.benzac.de/plugins/html5.html` <br/>HTTP с сабами: `http://msx.benzac.de/plugins/html5x.html` <br/> HLS: `http://msx.benzac.de/plugins/hls.html` <br/><br/> Допиленные мной <br/> HTTP с кастомными сабами: `https://slonopot.github.io/msx-html5xs/html5xs.html` <br/> HLS с дорожками и сабами (по умолчанию): `https://slonopot.github.io/msx-hlsx/hlsx.html` |
+| PLAYER             | Плеер, который будет показывать кино. Для HLS нужен свой, для HTTP -- свой. По умолчанию берется тот, что лежит в сабмодуле `player` и раздается вашим же сервером; если сабмодуль не выкачан, то копия на github.io | [Стандартные](https://msx.benzac.de/wiki/index.php?title=Video/Audio_Plugin#:~:text=for%20more%20information.-,Examples,-%5Bedit%5D)<br/>HTTP: `http://msx.benzac.de/plugins/html5.html` <br/>HTTP с сабами: `http://msx.benzac.de/plugins/html5x.html` <br/> HLS: `http://msx.benzac.de/plugins/hls.html` <br/><br/> Допиленные мной <br/> HTTP с кастомными сабами: `https://slonopot.github.io/msx-html5xs/html5xs.html` <br/> HLS с дорожками и сабами (по умолчанию свой, `{MSX_HOST}/player/hlsx.html`): `https://slonopot.github.io/msx-hlsx/hlsx.html` |
 | ALTERNATIVE_PLAYER | Плеер, который будет показывать кино тем, кто включил в настройках альтернативный плеер. В основном нужно для тех, кто не тянет первый плеер. | выше                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | PROTOCOL           | Протокол, если телек не тянет HLS4                                                                                                                                                                          | `hls4` (по умолчанию)<br/> `hls2` (то же самое, что и hls4) <br/> `hls` <br/> `http`                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | QUALITY            | Качество, если протокол `http` или `hls`. Если не указано или не найдено, то максимально доступное                                                                                                          | `2160p` (4K должно быть включено в киновотче) <br/> `1080p`, `720p`, `480p`                                                                                                                                                                                                                                                                                                                                                                                                                                                |

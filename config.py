@@ -19,7 +19,14 @@ def _default_db_backend():
 # postgres, mongo or sqlite; by default whichever connection string is filled in
 DB_BACKEND = os.environ.get('DB_BACKEND') or _default_db_backend()
 PORT = int(os.environ.get('PORT', 10000))
-PLAYER = os.environ.get('PLAYER') or 'https://slonopot.github.io/msx-hlsx/hlsx.html'
+# the player lives in the `player` git submodule and is served by this app, so that
+# playback does not depend on github.io being reachable from the TV. A checkout without
+# submodules leaves the directory empty, and then the hosted copy is used instead
+PLAYER_DIR = 'player'
+BUNDLED_PLAYER = os.path.isfile(os.path.join(PLAYER_DIR, 'hlsx.html'))
+PLAYER = os.environ.get('PLAYER') or (
+    f'{MSX_HOST}/player/hlsx.html' if BUNDLED_PLAYER else 'https://slonopot.github.io/msx-hlsx/hlsx.html'
+)
 ALTERNATIVE_PLAYER = os.environ.get('ALTERNATIVE_PLAYER') or 'http://msx.benzac.de/plugins/html5x.html'
 KP_CLIENT_ID = os.environ.get('KP_CLIENT_ID') or 'xbmc'
 KP_CLIENT_SECRET = os.environ.get('KP_CLIENT_SECRET') or 'cgg3gtifu46urtfp2zp1nqtba0k2ezxh'

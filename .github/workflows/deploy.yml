@@ -19,7 +19,10 @@ jobs:
     name: fly deploy
     runs-on: ubuntu-latest
     steps:
+      # the player is a submodule and is baked into the image, checkout skips it by default
       - uses: actions/checkout@v4
+        with:
+          submodules: recursive
 
       - name: Check the configuration is in place
         env:
@@ -51,3 +54,6 @@ jobs:
         run: |
           curl -fsS --retry 6 --retry-delay 5 --retry-all-errors \
             "https://$FLY_APP_NAME.fly.dev/msx/start.json"
+          # a deploy that lost the submodule still boots, it just serves no player
+          curl -fsS --retry 6 --retry-delay 5 --retry-all-errors \
+            "https://$FLY_APP_NAME.fly.dev/player/hlsx.html" > /dev/null
