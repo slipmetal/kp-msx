@@ -2,9 +2,9 @@ import asyncio
 import traceback
 from re import RegexFlag
 from urllib.parse import urlparse, urlencode
-import aiohttp
 import config
 from util.db import get_db
+from util.http import http
 import re
 
 
@@ -99,8 +99,8 @@ async def get(url, real_ip=None):
     if real_ip is not None:
         headers['X-Real-Ip'] = real_ip
 
-    async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
-        response = await s.get(url)
+    async with http.session(headers) as s:
+        response = await http.request(lambda: s.get(url))
         content = await response.read()
         if isinstance(content, bytes):
             text_content = content.decode('utf-8')

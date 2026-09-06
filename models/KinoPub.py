@@ -1,5 +1,3 @@
-import aiohttp
-
 import config
 from models.Category import Category
 from models.Channel import Channel
@@ -10,6 +8,7 @@ from models.Genre import Genre
 from models.Media import Media
 from models.Reference import Reference
 from util.db import get_db
+from util.http import http
 from util.msx import LENNY
 
 
@@ -29,11 +28,16 @@ class KinoPub:
         if self.user_agent is not None:
             headers['User-Agent'] = 'kp-msx/' + self.user_agent
 
-        async with aiohttp.ClientSession(headers=headers, timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
+        url = f'{config.KP_API_DOMAIN}/v1{path}'
+
+        async with http.session(headers) as s:
             if method == 'GET':
-                response = await s.get(f'{config.KP_API_DOMAIN}/v1{path}', params=params)
+                response = await http.request(lambda: s.get(url, params=params))
             else:
-                response = await s.request(method, f'{config.KP_API_DOMAIN}/v1{path}', json=params)
+                response = await http.request(
+                    lambda: s.request(method, url, json=params),
+                    idempotent=False
+                )
 
             if response.status == 401:
                 reauth_result = await self.refresh_tokens()
@@ -193,8 +197,11 @@ class KinoPub:
             'client_id': config.KP_CLIENT_ID,
             'client_secret': config.KP_CLIENT_SECRET
         }
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
-            response = await s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params)
+        async with http.session() as s:
+            response = await http.request(
+                lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params),
+                idempotent=False
+            )
             result = await response.json()
             return result['user_code'], result['code']
 
@@ -206,8 +213,11 @@ class KinoPub:
             'client_secret': config.KP_CLIENT_SECRET,
             'code': code
         }
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
-            response = await s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params)
+        async with http.session() as s:
+            response = await http.request(
+                lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params),
+                idempotent=False
+            )
             result = await response.json()
             if result.get('error') is not None:
                 return None
@@ -220,8 +230,11 @@ class KinoPub:
             'client_secret': config.KP_CLIENT_SECRET,
             'refresh_token': self.refresh
         }
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=config.TIMEOUT)) as s:
-            response = await s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params)
+        async with http.session() as s:
+            response = await http.request(
+                lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params),
+                idempotent=False
+            )
             result = await response.json()
             if result.get('error') is not None:
                 return False

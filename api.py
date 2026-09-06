@@ -17,6 +17,7 @@ from models.Device import Device
 from models.KinoPub import KinoPub
 from util import msx, proxy
 from util.db import close_db, get_db
+from util.http import http
 
 
 @asynccontextmanager
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI):
         print(f'No player in ./{config.PLAYER_DIR}, playback falls back to {config.PLAYER}')
     yield
     await close_db()
+    await http.close()
 
 
 app = FastAPI(lifespan=lifespan)
