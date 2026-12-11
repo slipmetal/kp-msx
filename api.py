@@ -274,6 +274,42 @@ async def bookmarks(request: Request):
     return result
 
 
+@app.get(ENDPOINT + '/bookmarks/create')
+async def bookmarks_create(request: Request):
+    # called by the input plugin, which runs an `action` answer
+    title = ' '.join((request.query_params.get('title') or '').split())
+    if not title:
+        return {'action': 'warn:Введите название папки'}
+    if len(title) > msx.FOLDER_TITLE_MAX:
+        return {'action': f'warn:Название длиннее {msx.FOLDER_TITLE_MAX} символов'}
+    try:
+        await request.state.device.kp.create_bookmark_folder(title)
+    except Exception:
+        traceback.print_exc()
+        return {'action': f'error:{msx.LOAD_ERROR_TITLE}'}
+    return msx.folder_created(title)
+
+
+@app.get(ENDPOINT + '/bookmarks/remove/confirm')
+async def bookmarks_remove_confirm(request: Request):
+    return msx.folder_remove_confirmation(request.query_params.get('folder'), request.query_params.get('title'))
+
+
+@app.post(ENDPOINT + '/bookmarks/remove')
+async def bookmarks_remove(request: Request):
+    folder = request.query_params.get('folder')
+    if not folder:
+        return msx.error_response(400, 'Не указана папка.')
+    await request.state.device.kp.remove_bookmark_folder(int(folder))
+    return msx.folder_removed()
+
+
+@app.post(ENDPOINT + '/content/bookmarks/clear')
+async def content_bookmarks_clear(request: Request):
+    await request.state.device.kp.remove_from_all_bookmarks(request.query_params.get('content_id'))
+    return msx.removed_from_all_folders()
+
+
 @app.get(ENDPOINT + '/tv')
 async def tv(request: Request):
     result = await request.state.device.kp.get_tv()

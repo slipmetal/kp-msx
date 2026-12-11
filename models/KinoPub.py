@@ -169,7 +169,15 @@ class KinoPub:
 
     async def create_bookmark_folder(self, name: str = 'Мои закладки'):
         req = {'title': name}
-        result = await self.api(f'/bookmarks/create', req, method='POST')
+        return await self.api(f'/bookmarks/create', req, method='POST')
+
+    async def remove_bookmark_folder(self, folder_id):
+        """Deletes a folder and the bookmarks in it."""
+        await self.api('/bookmarks/remove-folder', {'folder': folder_id}, method='POST')
+
+    async def remove_from_all_bookmarks(self, content_id):
+        """Takes an item out of every folder: remove-item without a folder."""
+        await self.api('/bookmarks/remove-item', {'item': content_id}, method='POST')
 
     async def get_content_folders(self, content_id):
         req = {'item': content_id}

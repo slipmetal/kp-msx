@@ -505,5 +505,11 @@ class Content:
             }
             subentry.update(self.to_bookmark_stamp(folder.id))
             entry['items'].append(subentry)
+
+        if self.in_bookmarks():
+            entry['items'].append({
+                "label": "{ico:delete-outline} Убрать из всех папок",
+                "action": msx.format_action('/msx/content/bookmarks/clear', params={'content_id': self.id}, module='execute'),
+            })
         return entry
 

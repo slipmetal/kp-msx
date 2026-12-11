@@ -498,12 +498,90 @@ def bookmark_folders(result):
     return {
         "type": "list",
         "headline": "Закладки",
+        # built anew whenever it shows, so that coming back from creating a folder
+        # or from a folder's changed contents shows the current state
+        "reuse": False,
+        "cache": False,
+        "header": {
+            "items": [{
+                "type": "button",
+                "layout": "0,0,4,1",
+                "label": "{ico:create-new-folder} Новая папка",
+                "action": format_action('/msx/bookmarks/create', params={'title': '{INPUT}'},
+                                        interaction='http://msx.benzac.de/interaction/input.html',
+                                        options='default|ru|Название новой папки', module='content'),
+            }]
+        },
         "template": {
             "type": "separate",
             "layout": "0,0,4,1",
             "color": "msx-glass",
         },
         "items": [i.to_msx() for i in result]
+    }
+
+
+FOLDER_TITLE_MAX = 50
+
+
+def plain_text(text: str) -> str:
+    """
+    Typed text made safe inside an action: in a [...|...] multi-action a | needs the
+    {pipe} keyword, and braces would open inline expressions.
+    """
+    return text.replace('{', '(').replace('}', ')').replace('|', '{pipe}')
+
+
+def folder_created(title):
+    # the input plugin runs an `action` answer; back leaves it for the folder list
+    return {'action': f'[back|success:Папка «{plain_text(title)}» создана]'}
+
+
+def folder_remove_confirmation(folder_id, title):
+    return {
+        "headline": "Удаление папки",
+        "pages": [{
+            "items": [
+                {
+                    "type": "space",
+                    "layout": "0,0,8,3",
+                    "title": f'Удалить папку «{title}»?' if title else 'Удалить папку?',
+                    "titleFooter": 'Закладки в ней пропадут. Фильмы из других папок останутся на месте.'
+                },
+                {
+                    "type": "button",
+                    "layout": "0,3,4,1",
+                    "label": "Отмена",
+                    "focus": True,
+                    "action": "back"
+                },
+                {
+                    "type": "button",
+                    "layout": "4,3,4,1",
+                    "label": "{ico:msx-red:delete-outline} Удалить",
+                    "action": format_action('/msx/bookmarks/remove', params={'folder': folder_id}, module='execute')
+                }
+            ]
+        }]
+    }
+
+
+def folder_removed():
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': '[cleanup|reload:content|success:Папка удалена]'}
+        }
+    }
+
+
+def removed_from_all_folders():
+    # the panel lists the folders with their marks, reloading it clears them all
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': '[reload:panel|success:Убрано из всех папок]'}
+        }
     }
 
 
