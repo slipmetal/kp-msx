@@ -44,6 +44,8 @@ class Category:
 
     def to_msx(self):
         return {
+            # lets the menu's refocus find this item again by id
+            "id": self.id,
             "type": "default",
             "label": self.title,
             "icon": self.icon,

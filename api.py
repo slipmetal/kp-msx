@@ -15,6 +15,8 @@ from models.Category import Category
 from models.Content import Content
 from models.Device import Device
 from models.KinoPub import KinoPub
+from models.Playable import Playable
+from models.SubtitleTrack import SubtitleTrack
 from util import msx, proxy
 from util.db import close_db, get_db
 from util.http import http
@@ -52,6 +54,18 @@ UNAUTHORIZED = [
 ]
 
 
+def msx_json(content):
+    result = JSONResponse(content)
+    result.headers['Access-Control-Allow-Credentials'] = 'true'
+    result.headers['Access-Control-Allow-Origin'] = '*'
+    return result
+
+
+def is_server_action(request):
+    # MSX sends execute: actions as POST and loads every content, menu and panel with GET
+    return request.method == 'POST'
+
+
 def extract_real_ip(request):
     real_ip = request.headers.get("cf-connecting-ip")
     if real_ip is None:
@@ -70,21 +84,13 @@ async def auth(request: Request, call_next):
         device_id = request.query_params.get('id')
 
         if device_id is None and str(request.url.path) not in UNAUTHORIZED:
-            result = JSONResponse({
-                'response': {
-                    'status': 200,
-                    'data': {'action': 'warn:ID не может быть пустым'}
-                }
-            })
-            result.headers['Access-Control-Allow-Credentials'] = 'true'
-            result.headers['Access-Control-Allow-Origin'] = '*'
-            return result
+            return msx_json(msx.error_response(400, 'ID не может быть пустым'))
 
         if device_id == '{ID}' and str(request.url.path) not in UNAUTHORIZED:
-            result = JSONResponse(msx.unsupported_version())
-            result.headers['Access-Control-Allow-Credentials'] = 'true'
-            result.headers['Access-Control-Allow-Origin'] = '*'
-            return result
+            # a server action expects a response object, a content screen would be an error there
+            if is_server_action(request):
+                return msx_json(msx.error_response(400, msx.UNSUPPORTED_VERSION_MESSAGE))
+            return msx_json(msx.unsupported_version())
 
         request.state.device = await Device.by_id(device_id)
         if request.state.device is None and device_id is not None:
@@ -102,10 +108,10 @@ async def auth(request: Request, call_next):
     try:
         result = await call_next(request)
     except Exception as e:
-        result = JSONResponse(msx.handle_exception())
-        result.headers['Access-Control-Allow-Credentials'] = 'true'
-        result.headers['Access-Control-Allow-Origin'] = '*'
         traceback.print_exc()
+        if is_server_action(request):
+            return msx_json(msx.error_response(500, msx.LOAD_ERROR_MESSAGE))
+        return msx_json(msx.handle_exception())
     return result
 
 # Static files
@@ -115,15 +121,15 @@ async def index(request: Request):
     return FileResponse('pages/index.html')
 
 @app.get('/subtitleShifter')
-async def subtitle_editor(request: Request):
+async def subtitle_shifter(request: Request):
     return FileResponse('pages/subtitle_shifter.html')
 
 @app.get('/paging.html')
-async def subtitle_editor(request: Request):
+async def paging_html(request: Request):
     return FileResponse('pages/paging.html')
 
 @app.get('/paging.js')
-async def subtitle_editor(request: Request):
+async def paging_js(request: Request):
     return FileResponse('pages/paging.js')
 
 @app.get(ENDPOINT + '/start.json')
@@ -187,7 +193,7 @@ async def category(request: Request):
 
 
 @app.get(ENDPOINT + '/genres')
-async def category(request: Request):
+async def genres(request: Request):
     cat = request.query_params.get('category')
     result = await request.state.device.kp.get_genres(category=cat)
     result = msx.genre_folders(cat, result)
@@ -333,38 +339,58 @@ async def play(request: Request):
     season = request.query_params.get('season')
     episode = request.query_params.get('episode')
     video = request.query_params.get('video')
-    result = await request.state.device.kp.get_single_content(content_id)
+    # only the watched state is needed, not the links
+    result = await request.state.device.kp.get_single_content(content_id, nolinks=True)
     if result is None:
         return msx.empty_response()
 
-    # /watching/toggle flips the state, so it is only called for something not yet watched
-    if season is not None and episode is not None:
-        for _season in result.seasons or []:
-            if _season.n != int(season):
-                continue
-            for _episode in _season.episodes:
-                if _episode.n == int(episode):
-                    if not _episode.watched:
-                        await request.state.device.kp.toggle_watched(content_id, season=season, video=episode)
-                    break
-            break
-    elif result.videos:
-        # actions rendered before videos carried their number have none; for a single
-        # video that can only mean the first one, for several it cannot be told apart
-        if video is not None:
-            n = int(video)
-        elif len(result.videos) == 1:
-            n = result.videos[0].n
-        else:
-            return msx.empty_response()
+    # actions rendered before videos carried their number have none, find_playable only
+    # takes that for the first video when there is no other
+    playable = result.find_playable(video=video, season=season, episode=episode)
 
-        for _video in result.videos:
-            if _video.n == n:
-                if not _video.watched:
-                    await request.state.device.kp.toggle_watched(content_id, video=n)
-                break
+    # /watching/toggle flips the state, so it is only called for something not yet watched
+    if playable is not None and not playable.watched:
+        if season is not None and episode is not None:
+            await request.state.device.kp.toggle_watched(content_id, season=season, video=playable.n)
+        else:
+            await request.state.device.kp.toggle_watched(content_id, video=playable.n)
 
     return msx.empty_response()
+
+
+@app.api_route(ENDPOINT + '/resolve', methods=['GET', 'POST'])
+async def resolve(request: Request):
+    # MSX reads `url` or `error` from a resolve response, the error screen the auth
+    # middleware renders for a failed GET would mean nothing to it
+    try:
+        return await resolve_video(request)
+    except Exception:
+        traceback.print_exc()
+        return msx.resolve_error(msx.LOAD_ERROR_MESSAGE)
+
+
+async def resolve_video(request: Request):
+    params = request.query_params
+    kp = request.state.device.kp
+
+    # the item only tells which media is meant, the links come from media-links
+    result = await kp.get_single_content(params.get('content_id'), nolinks=True)
+    if result is None:
+        return msx.resolve_error('Этот контент сейчас недоступен')
+
+    playable = result.find_playable(
+        video=params.get('video'), season=params.get('season'), episode=params.get('episode')
+    )
+    if playable is None or playable.media_id is None:
+        return msx.resolve_error('Почему-то нет видео')
+
+    links = await kp.get_media_links(playable.media_id) or {}
+    url = Playable.pick_file_url(links.get('files') or [])
+    if url is None:
+        return msx.resolve_error('Почему-то нет видео')
+
+    subtitles = [SubtitleTrack(s) for s in links.get('subtitles') or []]
+    return msx.resolved_video(url, device_settings=request.state.device.settings, subtitles=subtitles)
 
 
 @app.post(ENDPOINT + '/toggle_subscription')
@@ -461,7 +487,7 @@ async def set_poster_settings(request: Request, poster_size :str, poster_proxy: 
 
 
 @app.post(ENDPOINT + '/settings/reset_menu')
-async def toggle_menu_entry(request: Request):
+async def reset_menu(request: Request):
     await request.state.device.reset_menu()
     return msx.restart()
 

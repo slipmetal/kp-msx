@@ -48,8 +48,9 @@ def start():
         'launcher': {
             "parameter": format_action('/msx/menu', module='menu'),
             "icon": "movie-filter",
-            "image": "none",
-            "color": "none"
+            # no color: "none" is not one, and without it the tile takes the documented
+            # default, msx-black-soft
+            "image": "none"
         }
     }
 
@@ -78,6 +79,9 @@ def registered_menu(categories: 'List[Category]'):
         "reuse": False,
         "cache": False,
         "restore": False,
+        # refocus caches the focused item under the flag and is ignored without one; with
+        # menu item ids (Category.to_msx) it finds the item again even if the menu changed
+        "flag": "main_menu",
         "refocus": 1,
         "headline": "kino.watch",
         "options": settings_screen(),
@@ -144,7 +148,7 @@ def does_not_exist():
 def already_registered():
     return {
         "type": "list",
-        "headline": "Template",
+        "headline": "Регистрация",
         "template": {
             "type": "separate",
             "layout": "0,0,2,4",
@@ -372,12 +376,34 @@ def tv_channels(channels, device_settings: 'DeviceSettings' = None):
     return resp
 
 
+LOAD_ERROR_TITLE = 'Произошла ошибка загрузки'
+LOAD_ERROR_HINT = 'Скорее всего, киновотч сейчас недоступен. Проверьте статус на kinopub.online и ожидайте ремонта.'
+LOAD_ERROR_MESSAGE = f'{LOAD_ERROR_TITLE}. {LOAD_ERROR_HINT}'
+
+UNSUPPORTED_VERSION_TITLE = 'Старая версия MSX'
+UNSUPPORTED_VERSION_MESSAGE = f'{UNSUPPORTED_VERSION_TITLE}. Обновите Media Station X и настройте киновотч снова.'
+
+
+def error_response(status, message):
+    """
+    The response object MSX expects for a failure, from a server action as well as
+    from a content load: HTTP 200, the error status inside, and a message it shows.
+    """
+    return {
+        'response': {
+            'status': status,
+            'message': message,
+            'data': None
+        }
+    }
+
+
 def handle_exception(error_page=False):
     msg = {
         "type": "space",
         "layout": "0,0,6,2",
-        "title": 'Произошла ошибка загрузки',
-        "titleFooter": 'Скорее всего, киновотч сейчас недоступен. Проверьте статус на kinopub.online и ожидайте ремонта.'
+        "title": LOAD_ERROR_TITLE,
+        "titleFooter": LOAD_ERROR_HINT
     }
     restart_app_btn = {
         "type": "button",
@@ -432,7 +458,7 @@ def unsupported_version():
                     {
                         "type": "space",
                         "layout": "0,0,6,2",
-                        "title": 'Старая версия MSX',
+                        "title": UNSUPPORTED_VERSION_TITLE,
                         "titleFooter": 'Используемая версия MSX слишком старая. Выберите один из параметров ниже для обновления. При выборе версии web.msx.benzac.de используйте вариант HTTPS. После обновления настройте киновотч снова.'
                     }, {
                         "type": "button",
@@ -493,8 +519,7 @@ def settings_screen(screen: bool = False):
             {
                 "label": 'Настройки kino.watch',
                 'action': format_action('/msx/settings', module='panel'),
-                'icon': 'movie-filter',
-                'restore': False
+                'icon': 'movie-filter'
             }, {
                 "label": 'Настройки Media Station X',
                 'action': 'settings',
@@ -508,8 +533,8 @@ def settings_screen(screen: bool = False):
     }
 
     if screen:
+        # the hint is the last templated item and lands below the buttons through its offset
         entry['items'].append({
-            "position": "context:context1",
             'type': 'space',
             'id': 'info',
             'offset': '-6,1,6,1',
@@ -554,8 +579,8 @@ def settings_menu(device_settings: 'DeviceSettings'):
             device_settings.to_posters_msx_button(),
             device_settings.to_menu_msx_button(),
             device_settings.to_help_msx_button(),
+            # the hint the buttons' selection actions write into, last so it follows them
             {
-                "position": "context:context1",
                 'type': 'space',
                 'id': 'info',
                 #'offset': '-4,1,4,1',
@@ -628,11 +653,44 @@ def poster_settings_panel(posters: list['Poster']):
             "items": items
         }
 
-def play_action(video_url, device_settings: 'DeviceSettings' = None, disable_proxy=False):
+def player_target(video_url, device_settings: 'DeviceSettings' = None, disable_proxy=False):
+    """What follows `video:`: the url itself on Tizen, otherwise the player plugin playing it."""
     url = make_proxy_url(video_url) if device_settings is not None and device_settings.proxy and not disable_proxy else video_url
     player = config.ALTERNATIVE_PLAYER if device_settings is not None and device_settings.alternative_player else config.PLAYER
 
     if config.TIZEN:
-        return f'video:{url}'
-    else:
-        return f"video:plugin:{player}?" + urlencode({'url': url})
+        return url
+    return f"plugin:{player}?" + urlencode({'url': url})
+
+
+def play_action(video_url, device_settings: 'DeviceSettings' = None, disable_proxy=False):
+    return 'video:' + player_target(video_url, device_settings=device_settings, disable_proxy=disable_proxy)
+
+
+def resolve_action(params: dict):
+    """
+    Plays whatever /msx/resolve answers at the moment the item is pressed (MSX 0.1.107):
+    file links expire after a day, so they are not baked into the page.
+    """
+    return 'video:resolve:' + format_action('/msx/resolve', params=params)
+
+
+def subtitle_properties(subtitles: list['SubtitleTrack']) -> dict:
+    """The subtitle tracks for the html5x player, which the alternative player is."""
+    return {f'html5x:subtitle:{track.lang}:{track.lang.upper()}': track.url for track in subtitles if track.url}
+
+
+def resolved_video(video_url, device_settings: 'DeviceSettings' = None, subtitles: list['SubtitleTrack'] = None):
+    data = {'url': player_target(video_url, device_settings=device_settings)}
+
+    # properties in a resolve response extend the item's own since MSX 0.1.145; the page
+    # carries the same tracks, these are just as fresh as the video link
+    if subtitles and device_settings is not None and device_settings.alternative_player:
+        data['properties'] = subtitle_properties(subtitles)
+
+    return {'response': {'status': 200, 'data': data}}
+
+
+def resolve_error(message):
+    # a failed resolve reports itself through `error` in the response data
+    return {'response': {'status': 200, 'data': {'error': message}}}

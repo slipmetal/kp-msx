@@ -58,7 +58,9 @@ class KinoPub:
         return [Category(i) for i in result['items']]
 
     async def get_genres(self, category=None):
-        result = await self.api('/genres', params={'type': category})
+        # aiohttp refuses None as a query value
+        params = {'type': category} if category is not None else None
+        result = await self.api('/genres', params=params)
         if result is None:
             return None
         return [Genre(i) for i in result['items']]
@@ -91,11 +93,16 @@ class KinoPub:
         results = [Content(i) for i in result['items']]
         return results
 
-    async def get_single_content(self, id):
-        result = await self.api(f'/items/{id}')
+    async def get_single_content(self, id, nolinks=False):
+        params = {'nolinks': 1} if nolinks else None
+        result = await self.api(f'/items/{id}', params=params)
         if result is None:
             return None
         return Content(result['item'])
+
+    async def get_media_links(self, media_id):
+        """Fresh file links and subtitles of one video or episode, by its media id."""
+        return await self.api('/items/media-links', params={'mid': media_id})
 
     async def get_bookmark_folders(self):
         result = await self.api(f'/bookmarks')

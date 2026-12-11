@@ -26,13 +26,12 @@ class Episode(Playable):
     def player_title(self):
         return f'[S{self.season}/E{self.n}] {self.title}'
 
-    def trigger_ready(self):
-        params = {
+    def playback_params(self):
+        return {
             'content_id': self.content_id,
             'season': self.season,
             'episode': self.n
         }
-        return msx.format_action('/msx/play', params=params, module='execute')
 
     def resume_key(self):
         return str(self.content_id) + ' ' + self.player_title()

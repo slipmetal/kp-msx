@@ -50,6 +50,23 @@ class Content:
 
         self.trailer = (data.get('trailer') or {}).get('url')
 
+    def find_playable(self, video=None, season=None, episode=None):
+        """
+        The episode for a season and episode number, otherwise the video for a video
+        number; with no number at all only a single video is unambiguous.
+        """
+        if season is not None and episode is not None:
+            for _season in self.seasons or []:
+                if _season.n == int(season):
+                    return next((e for e in _season.episodes if e.n == int(episode)), None)
+            return None
+
+        if not self.videos:
+            return None
+        if video is None:
+            return self.videos[0] if len(self.videos) == 1 else None
+        return next((v for v in self.videos if v.n == int(video)), None)
+
     def update_bookmarks(self, folders):
         self.bookmarks = [i.id for i in folders]
 
