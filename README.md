@@ -34,12 +34,12 @@
 
 Если заполнено несколько, приоритет такой: Postgres, потом Mongo, потом SQLite. Принудительно выбрать можно переменной `DB_BACKEND` со значением `postgres`, `mongo` или `sqlite`.
 
-Поставьте последний (3.12 или около того) Python так, как умеете, базу по вкусу, и дальше как-то так:
+Поставьте последний (3.15 или около того) Python так, как умеете, базу по вкусу, и дальше как-то так:
 
 ```
 git clone --recurse-submodules https://github.com/slonopot/kp-msx
 cd kp-msx
-python3.12 -m venv venv
+python3.15 -m venv venv
 ./venv/bin/pip install -r requirements.txt
 MONGODB_URL="ссылка на монго" MSX_HOST="http://ваш айпи:1234" nohup ./venv/bin/uvicorn --host 0.0.0.0 --port 1234 api:app &
 ```

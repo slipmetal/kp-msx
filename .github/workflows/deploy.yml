@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       # the player is a submodule and is baked into the image, checkout skips it by default
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           submodules: recursive
 
