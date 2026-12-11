@@ -363,6 +363,56 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
     return resp
 
 
+def search_results(entries: list['Content'], types: list[dict] = None, device_settings: 'DeviceSettings' = None) -> dict:
+    """
+    Search results for the input plugin, grouped by type, each group opening with a
+    page headed by the type's name. The plugin shows them on its compressed 16x8 grid
+    and takes over `hint` and `inserts`, but no header. Inserts and break need MSX
+    0.1.156; older clients ignore both and still get the results grouped.
+    """
+    order = [t['id'] for t in types or []]
+    titles = {t['id']: t['title'] for t in types or []}
+    # a stable sort keeps the api's relevance order within each type
+    entries = sorted(entries, key=lambda e: order.index(e.type) if e.type in order else len(order))
+
+    resp = content(entries, None, 1, decompress=False, device_settings=device_settings)
+    resp['hint'] = f'Найдено: {len(entries)}' if entries else 'Ничего не нашлось'
+
+    present = list(dict.fromkeys(e.type for e in entries))
+    if len(present) < 2:
+        return resp
+
+    first_of_type = {}
+    for i, entry in enumerate(entries):
+        first_of_type.setdefault(entry.type, i)
+    for entry_type, i in first_of_type.items():
+        resp['items'][i]['break'] = f'context:{entry_type}'
+
+    resp['inserts'] = [{
+        'position': f'context:{entry_type}',
+        # the rest of the page takes the first row of the group's posters
+        'area': '0,1,16,7',
+        'items': [{
+            'type': 'space',
+            'layout': '0,0,16,1',
+            'title': titles.get(entry_type) or entry_type,
+            'centration': 'title',
+            'color': 'transparent',
+        }],
+    } for entry_type in present]
+    return resp
+
+
+def collection_search_results(entries: list['Collection'], device_settings: 'DeviceSettings' = None) -> dict:
+    """Collections found by title, for the input plugin."""
+    resp = collections(entries, page=1, device_settings=device_settings)
+    # the input plugin shows no header, and the sorts make no sense for search results
+    resp.pop('header', None)
+    resp['template']['decompress'] = False
+    resp['hint'] = f'Найдено: {len(entries)}' if entries else 'Подборок не нашлось'
+    return resp
+
+
 WATCHING_KINDS = {
     # kind: (button label, what an empty list says)
     'subscribed': ('Подписки', 'Нет сериалов с подпиской и новыми сериями.'),

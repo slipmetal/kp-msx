@@ -359,10 +359,12 @@ async def episodes(request: Request):
 
 @app.get(ENDPOINT + '/search')
 async def search(request: Request):
-    result = await request.state.device.kp.search(request.query_params.get('q'))
-    result = msx.content(result, "search", 1, extra=request.query_params.get('q'), decompress=False,
-                         device_settings=request.state.device.settings)
-    return result
+    kp = request.state.device.kp
+    query = (request.query_params.get('q') or '').strip()
+    result = await kp.search(query) if query else []
+    # sectioned=1 is documented to group by type, but the live api ignores it
+    types = await kp.get_type_list()
+    return msx.search_results(result, types, device_settings=request.state.device.settings)
 
 
 @app.get(ENDPOINT + '/search/content')
@@ -402,6 +404,13 @@ async def collections(request: Request):
     result = await request.state.device.kp.get_collections(page=page, sort=sort)
     result = msx.collections(result, page=page, sort=sort, device_settings=request.state.device.settings)
     return result
+
+
+@app.get(ENDPOINT + '/collections/search')
+async def collections_search(request: Request):
+    title = (request.query_params.get('title') or '').strip()
+    result = await request.state.device.kp.get_collections(page=1, title=title) if title else []
+    return msx.collection_search_results(result or [], device_settings=request.state.device.settings)
 
 
 @app.get(ENDPOINT + '/collection')

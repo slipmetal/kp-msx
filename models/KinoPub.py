@@ -77,6 +77,10 @@ class KinoPub:
         KinoPub._references[key] = (time.monotonic(), result['items'])
         return result['items']
 
+    async def get_type_list(self):
+        """Content types as {id, title}, in the api's order."""
+        return await self._reference('/types')
+
     async def get_genre_list(self, category=None):
         """Genres as {id, title}, for the type when given."""
         return await self._reference('/genres', {'type': category} if category is not None else None)
@@ -212,10 +216,13 @@ class KinoPub:
             return None
         return [Channel(i) for i in result['channels']]
 
-    async def get_collections(self, page, sort=None):
+    async def get_collections(self, page, sort=None, title=None):
         params = {'page': page}
         if sort is not None:
             params['sort'] = sort
+        if title is not None:
+            # a LIKE search on the title, from 3 characters
+            params['title'] = title
         result = await self.api('/collections', params=params)
         if result is None:
             return None

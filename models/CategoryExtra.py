@@ -12,8 +12,10 @@ class CategoryExtra:
     ]
 
     COLLECTION_EXTRAS = [
-        lambda: {'title': 'Популярные', 'layout': '0,0,6,1', 'path': '/msx/collections', 'params': {'sort': 'watchers-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'title': 'Просматриваемые', 'layout': '6,0,6,1', 'path': '/msx/collections', 'params': {'sort': 'views-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'title': 'Популярные', 'layout': '0,0,4,1', 'path': '/msx/collections', 'params': {'sort': 'watchers-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        lambda: {'title': 'Просматриваемые', 'layout': '4,0,4,1', 'path': '/msx/collections', 'params': {'sort': 'views-', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
+        # the api searches collection titles from 3 characters
+        lambda: {'title': '{ico:search} Поиск', 'layout': '8,0,4,1', 'path': '/msx/collections/search', 'params': {'title': '{INPUT}'}, 'interaction': 'http://msx.benzac.de/interaction/input.html', 'options': 'search:3|ru|Поиск подборок'},
     ]
 
     def __init__(self, data):
@@ -21,6 +23,7 @@ class CategoryExtra:
         self.path = data.get('path')
         self.params = data.get('params', {})
         self.interaction = data.get('interaction')
+        self.options = data.get('options')
         self.layout = data.get('layout')
 
     def to_msx(self, category):
@@ -31,7 +34,7 @@ class CategoryExtra:
             'type': 'button',
             "layout": self.layout,
             'label': self.title,
-            'action': msx.format_action(self.path, params=self.params, interaction=self.interaction, module='content')
+            'action': msx.format_action(self.path, params=self.params, interaction=self.interaction, options=self.options, module='content')
             # 'action': f'content:request:interaction:{config.MSX_HOST}/msx/category?id={{ID}}&category={category}&extra=fresh&page={{PAGE}}@{config.MSX_HOST}/paging.html'
         }
 
