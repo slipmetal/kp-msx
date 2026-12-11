@@ -1,3 +1,4 @@
+from models.ContentInfo import ContentInfo
 from models.DeviceSettings import DeviceSettings
 from models.Folder import Folder
 from models.Poster import Poster
@@ -52,6 +53,19 @@ class Content:
         self.watched_episodes = data.get('watched') if self.total_episodes is not None else None
 
         self.trailer = (data.get('trailer') or {}).get('url')
+
+        self.info = ContentInfo(data)
+
+    def plot_with_info(self):
+        """
+        The plot under a few dimmed lines of facts. {col:...} colors a whole range (MSX
+        0.1.91) and, unlike {txt:...}, lets the icons inside it through.
+        """
+        lines = self.info.lines()
+        if not lines:
+            return self.plot
+        facts = '{col:msx-white-soft}' + '{br}'.join(lines) + '{col}'
+        return f'{facts}{{br}}{{br}}{self.plot}' if self.plot else facts
 
     def find_playable(self, video=None, season=None, episode=None):
         """
@@ -303,7 +317,7 @@ class Content:
                     {
                         "type": "space",
                         "layout": "4,0,8,5",
-                        "text": self.plot,
+                        "text": self.plot_with_info(),
                     }
                 ] + buttons
             }
@@ -342,12 +356,37 @@ class Content:
             items += [action_button(i, val.strip(), 'cast') for i, val in enumerate(self.cast.split(',')[:23])]
             pages.append({'items': items})
 
+        pages += self.tracklist_pages(section_title)
+
         return {
             "type": "list",
             "headline": self.title,
             "pages": pages
         }
 
+
+    # two tracks to a row under the section title, five rows to a page
+    TRACKS_PER_PAGE = 10
+
+    def tracklist_pages(self, section_title):
+        """
+        A concert's tracklist. The tracks lead nowhere, but a page needs something to
+        select to be shown at all, so they are buttons doing nothing.
+        """
+        tracks = self.info.tracklist
+        pages = []
+        for start in range(0, len(tracks), self.TRACKS_PER_PAGE):
+            items = [section_title('Треклист')] if start == 0 else []
+            for i, title in enumerate(tracks[start:start + self.TRACKS_PER_PAGE]):
+                items.append({
+                    'type': 'button',
+                    'layout': f'{(i % 2) * 6},{1 + i // 2},6,1',
+                    'enumerate': False,
+                    'label': f'{start + i + 1}. {title}',
+                    'action': '[]',
+                })
+            pages.append({'items': items})
+        return pages
 
     def to_seasons_msx_panel(self):
         entry = {
