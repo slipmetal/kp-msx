@@ -1,3 +1,5 @@
+import traceback
+
 import config
 from models.Category import Category
 from models.Channel import Channel
@@ -7,6 +9,7 @@ from models.Folder import Folder
 from models.Genre import Genre
 from models.Media import Media
 from models.Reference import Reference
+from models.User import User
 from util.db import get_db
 from util.http import http
 from util.msx import LENNY
@@ -99,6 +102,20 @@ class KinoPub:
         if result is None:
             return None
         return Content(result['item'])
+
+    async def get_user(self):
+        """
+        The account, or None when it cannot be had: it only decorates the menu and the
+        settings, which must open without it.
+        """
+        try:
+            result = await self.api('/user')
+        except Exception:
+            traceback.print_exc()
+            return None
+        if not result or not isinstance(result.get('user'), dict):
+            return None
+        return User(result['user'])
 
     async def get_similar(self, content_id):
         """Items like the given one, movies and serials mixed; one unpaginated list."""

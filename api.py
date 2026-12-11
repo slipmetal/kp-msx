@@ -162,7 +162,8 @@ async def menu(request: Request):
     for category in categories:
         if category.id in request.state.device.settings.menu_blacklist:
             category.blacklisted = True
-    return msx.registered_menu(categories)
+    user = await request.state.device.kp.get_user()
+    return msx.registered_menu(categories, user=user)
 
 
 @app.get(ENDPOINT + '/registration')
@@ -502,7 +503,8 @@ async def settings_screen(request: Request):
 
 @app.get(ENDPOINT + '/settings')
 async def settings(request: Request):
-    return msx.settings_menu(request.state.device.settings)
+    user = await request.state.device.kp.get_user()
+    return msx.settings_menu(request.state.device.settings, user=user)
 
 
 @app.get(ENDPOINT + '/settings/menu_entries')

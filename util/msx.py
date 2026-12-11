@@ -71,7 +71,7 @@ def unregistered_menu():
     }
 
 
-def registered_menu(categories: 'List[Category]'):
+def registered_menu(categories: 'List[Category]', user: 'User' = None):
     menu = [category.to_msx() for category in categories or [] if not category.blacklisted]
     if len(menu) == 0:
         menu = [sad_screen()]
@@ -87,6 +87,9 @@ def registered_menu(categories: 'List[Category]'):
         "options": settings_screen(),
         "menu": menu,
     }
+    if user is not None:
+        # shown on every content screen that has no extension of its own (MSX 0.1.82)
+        entry['extension'] = user.to_menu_extension()
     return entry
 
 
@@ -603,7 +606,7 @@ POSTERS_ID = 'posters'
 MENU_ID = 'menu'
 HELP_ID = 'help'
 
-def settings_menu(device_settings: 'DeviceSettings'):
+def settings_menu(device_settings: 'DeviceSettings', user: 'User' = None):
     return {
         "headline": "Настройки kino.watch",
         #"caption": "/{ico:msx-blue:stop}Настройки",
@@ -625,13 +628,16 @@ def settings_menu(device_settings: 'DeviceSettings'):
             device_settings.to_posters_msx_button(),
             device_settings.to_menu_msx_button(),
             device_settings.to_help_msx_button(),
-            # the hint the buttons' selection actions write into, last so it follows them
+            # the hint the buttons' selection actions write into, last so it follows them;
+            # until a button is selected it tells whose account this is. The panel has no
+            # room for another row, so the account has no button of its own
             {
                 'type': 'space',
                 'id': 'info',
                 #'offset': '-4,1,4,1',
                 'offset': '0,0,4,1',
-                'headline': '',
+                # never None: update:panel:info only replaces a headline that was set
+                'headline': user.to_settings_hint() if user is not None else '',
                 'action': '[]',
             }
         ]

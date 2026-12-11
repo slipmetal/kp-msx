@@ -80,8 +80,10 @@
 - [x] «Похожие» на странице фильма: `/items/similar?id=` (кнопка на странице фильма → список постеров).
 - [x] «Я смотрю»: добавить `/watching/movies` и `/watching/serials?subscribed=0`, показать «N из M»
       по `total`/`watched`/`new`. Сделано вкладками в шапке: «Подписки», «Все сериалы», «Фильмы».
-- [ ] Подписка и профиль: `/user` (`subscription.days`/`end_time`, `profile.name`) в настройках
-      или в `extension` меню.
+- [x] Подписка и профиль: `/user` (`subscription.days`/`end_time`, `profile.name`) в настройках
+      или в `extension` меню. Сделано: имя и остаток подписки в `extension` меню (жёлтым за неделю, красным
+      после окончания), аккаунт и дата окончания — начальный текст подсказки в настройках kino.watch.
+      `profile.name` на живом API пустой, показывается `username`.
 - [ ] Кнопка «Выйти»: `POST /device/unlink` и удаление записи из базы. Управление устройствами через
       `GET /device` и `POST /device/{id}/remove`.
 
@@ -100,6 +102,8 @@
 - [ ] Выбор качества и звука перед запуском через `/items/media-links?mid=`.
 
 ### Управление
+- [ ] Пользовательские настройки из `/user`: `settings.show_erotic`, `settings.show_uncertain` (нашлись на
+      живом API 2026-12-11, в документации их нет). Выяснить, как их менять, и вынести в настройки kino.watch.
 - [ ] «Убрать из истории»: `/history/clear-for-item|season|media` на `options` элемента.
 - [ ] Закладки: свои папки (`bookmarks/create` с вводом названия через `input.html`),
       `remove-folder`, `remove-item` (удалить из всех папок).
