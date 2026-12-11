@@ -571,6 +571,30 @@ async def reset_menu(request: Request):
     await request.state.device.reset_menu()
     return msx.restart()
 
+# Logout
+
+
+@app.get(ENDPOINT + '/logout/confirm')
+async def logout_confirm(request: Request):
+    user = await request.state.device.kp.get_user() if request.state.device.registered() else None
+    return msx.logout_confirmation(user)
+
+
+@app.post(ENDPOINT + '/logout')
+async def logout(request: Request):
+    device = request.state.device
+    if device.registered():
+        try:
+            await device.kp.unlink()
+        except Exception:
+            # the tokens go anyway: a device left on the account only counts against its
+            # device limit, while keeping them would leave the user unable to log out
+            traceback.print_exc()
+    await device.delete()
+    # restarting loads the menu, which finds no tokens and offers registration
+    return msx.restart()
+
+
 # Errors
 
 @app.get(ENDPOINT + '/error')

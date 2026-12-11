@@ -577,22 +577,61 @@ def settings_screen(screen: bool = False):
                 "label": 'Перезапустить приложение',
                 'action': 'reload',
                 'icon': 'restart-alt'
+            }, {
+                "label": 'Выйти из аккаунта',
+                'action': format_action('/msx/logout/confirm', module='panel'),
+                'icon': 'logout'
             }
         ]
     }
 
     if screen:
-        # the hint is the last templated item and lands below the buttons through its offset
+        # the hint is the last templated item, starting the row below the buttons (two to
+        # a row on the 12 wide grid); its offset stretches it over the whole width
         entry['items'].append({
             'type': 'space',
             'id': 'info',
-            'offset': '-6,1,6,1',
+            'offset': '0,0,6,1',
             #'offset': '0,0,4,1',
             'headline': 'Настройки можно также открыть из главного меню (слева) нажатием синей цветной [{ico:msx-blue:stop}] кнопки или кнопки "меню" [{ico:menu}] на пульте. Подсказка находится справа снизу экрана.\nЭтот (и любой другой) пункт меню можно скрыть в разделе "Настройки kino.watch".',
             'action': '[]',
         })
 
     return entry
+
+
+def logout_confirmation(user: 'User' = None):
+    """The panel that stands between the logout button and the actual logout."""
+    who = f' {user.name}' if user is not None else ''
+    return {
+        "headline": "Выход из аккаунта",
+        "pages": [{
+            "items": [
+                {
+                    "type": "space",
+                    "layout": "0,0,8,3",
+                    "title": f'Выйти из аккаунта{who}?',
+                    "titleFooter": 'Телевизор отвяжется от Kinopub. Чтобы смотреть дальше, его придётся '
+                                   'зарегистрировать заново по коду.'
+                },
+                {
+                    "type": "button",
+                    "layout": "0,3,4,1",
+                    "label": "Отмена",
+                    # back closes the panel; the focus starts here so that a stray press
+                    # does nothing
+                    "focus": True,
+                    "action": "back"
+                },
+                {
+                    "type": "button",
+                    "layout": "4,3,4,1",
+                    "label": "{ico:msx-red:logout} Выйти",
+                    "action": format_action('/msx/logout', module='execute')
+                }
+            ]
+        }]
+    }
 
 
 FOURK_ID = 'fourk'

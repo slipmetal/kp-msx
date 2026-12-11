@@ -222,6 +222,10 @@ class KinoPub:
     async def toggle_bookmark(self, content_id, folder_id):
         await self.api('/bookmarks/toggle-item', {'item': content_id, 'folder': folder_id}, method='POST')
 
+    async def unlink(self):
+        """Detaches the device behind this token from the account; the tokens stop working."""
+        await self.api('/device/unlink', method='POST')
+
     async def get_current_device_id(self):
         data = await self.api('/device/info')
         return data.get('device', {}).get('id')
