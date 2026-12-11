@@ -403,6 +403,18 @@ def search_results(entries: list['Content'], types: list[dict] = None, device_se
     return resp
 
 
+def input_error():
+    """
+    A failure answered to the input plugin. It reads results as template and items,
+    and anything else, the error screen included, makes it report invalid result data.
+    """
+    return {
+        'template': {'type': 'separate', 'layout': '0,0,2,4', 'color': 'msx-glass', 'decompress': False},
+        'items': [],
+        'hint': LOAD_ERROR_TITLE,
+    }
+
+
 def collection_search_results(entries: list['Collection'], device_settings: 'DeviceSettings' = None) -> dict:
     """Collections found by title, for the input plugin."""
     resp = collections(entries, page=1, device_settings=device_settings)

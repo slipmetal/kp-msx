@@ -361,9 +361,13 @@ async def episodes(request: Request):
 async def search(request: Request):
     kp = request.state.device.kp
     query = (request.query_params.get('q') or '').strip()
-    result = await kp.search(query) if query else []
-    # sectioned=1 is documented to group by type, but the live api ignores it
-    types = await kp.get_type_list()
+    try:
+        result = await kp.search(query) if query else []
+        # sectioned=1 is documented to group by type, but the live api ignores it
+        types = await kp.get_type_list()
+    except Exception:
+        traceback.print_exc()
+        return msx.input_error()
     return msx.search_results(result, types, device_settings=request.state.device.settings)
 
 
@@ -409,7 +413,11 @@ async def collections(request: Request):
 @app.get(ENDPOINT + '/collections/search')
 async def collections_search(request: Request):
     title = (request.query_params.get('title') or '').strip()
-    result = await request.state.device.kp.get_collections(page=1, title=title) if title else []
+    try:
+        result = await request.state.device.kp.get_collections(page=1, title=title) if title else []
+    except Exception:
+        traceback.print_exc()
+        return msx.input_error()
     return msx.collection_search_results(result or [], device_settings=request.state.device.settings)
 
 

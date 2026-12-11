@@ -59,7 +59,7 @@ class KinoPub:
         result = await self.api('/types')
         if result is None:
             return None
-        return [Category(i) for i in result['items']]
+        return [Category(i) for i in result.get('items') or []]
 
     # genres and countries are the same for every account and change about never, while
     # the filters need them for every filtered list and panel
@@ -95,7 +95,7 @@ class KinoPub:
         result = await self.api('/genres', params=params)
         if result is None:
             return None
-        return [Genre(i) for i in result['items']]
+        return [Genre(i) for i in result.get('items') or []]
 
     async def get_content(self, category=None, page=1, extra=None, genre=None, sort=None, country=None, year=None):
         path = '/items'
@@ -115,7 +115,7 @@ class KinoPub:
         result = await self.api(path, params=params)
         if result is None:
             return []
-        results = [Content(i) for i in result['items']]
+        results = [Content(i) for i in result.get('items') or []]
         return results
 
     async def search(self, query, page=1, field=None):
@@ -126,7 +126,7 @@ class KinoPub:
         result = await self.api('/items/search', params=params)
         if result is None:
             return []
-        results = [Content(i) for i in result['items']]
+        results = [Content(i) for i in result.get('items') or []]
         return results
 
     async def get_single_content(self, id, nolinks=False):
@@ -165,7 +165,7 @@ class KinoPub:
         result = await self.api(f'/bookmarks')
         if result is None:
             return None
-        return [Folder(i) for i in result['items']]
+        return [Folder(i) for i in result.get('items') or []]
 
     async def create_bookmark_folder(self, name: str = 'Мои закладки'):
         req = {'title': name}
@@ -176,7 +176,7 @@ class KinoPub:
         result = await self.api(f'/bookmarks/get-item-folders', req)
         if result is None:
             return None
-        return [Folder(i) for i in result['folders']]
+        return [Folder(i) for i in result.get('folders') or []]
 
     async def get_bookmark_folder(self, folder_id, page=1):
         result = await self.api(f'/bookmarks/{folder_id}', {'page': page})
@@ -188,33 +188,33 @@ class KinoPub:
                 return []
         except:
             pass
-        return [Content(i) for i in result['items']]
+        return [Content(i) for i in result.get('items') or []]
 
     async def get_history(self, page=1):
         result = await self.api(f'/history', {'page': page})
         if result is None:
             return None
-        return [Content(i['item'], Media(i['media'], time=i.get('time'))) for i in result['history']]
+        return [Content(i['item'], Media(i['media'], time=i.get('time'))) for i in result.get('history') or []]
 
     async def get_watching(self, subscribed=0):
         """Serials with unwatched episodes; subscribed=1 keeps only the ones on the watchlist."""
         result = await self.api(f'/watching/serials', {'subscribed': subscribed})
         if result is None:
             return None
-        return [Content(i) for i in result['items']]
+        return [Content(i) for i in result.get('items') or []]
 
     async def get_watching_movies(self):
         """Movies started but not finished."""
         result = await self.api('/watching/movies')
         if result is None:
             return None
-        return [Content(i) for i in result['items']]
+        return [Content(i) for i in result.get('items') or []]
 
     async def get_tv(self):
         result = await self.api(f'/tv')
         if result is None:
             return None
-        return [Channel(i) for i in result['channels']]
+        return [Channel(i) for i in result.get('channels') or []]
 
     async def get_collections(self, page, sort=None, title=None):
         params = {'page': page}
@@ -226,13 +226,13 @@ class KinoPub:
         result = await self.api('/collections', params=params)
         if result is None:
             return None
-        return [Collection(i) for i in result['items']]
+        return [Collection(i) for i in result.get('items') or []]
 
     async def get_single_collection(self, collection_id):
         result = await self.api('/collections/view', params={'id': collection_id})
         if result is None:
             return None
-        return [Content(i) for i in result['items']]
+        return [Content(i) for i in result.get('items') or []]
 
     async def notify(self, device_id):
         await self.api(f'/device/notify', {'title': "KP-MSX", 'hardware': LENNY, 'software': device_id}, method='POST')
