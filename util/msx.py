@@ -243,8 +243,98 @@ def restart():
     }
 
 
+def category_list_action(category, filters: 'Filters' = None):
+    """Opens a category list, paged by our paging plugin, with the given filters."""
+    params = {'category': category, 'page': '{PAGE}'}
+    if filters is not None:
+        params.update(filters.params())
+    return format_action('/msx/category', params=params, interaction='/paging.html', module='content')
+
+
+def filters_button(category, filters: 'Filters' = None):
+    count = len(filters.values) if filters is not None else 0
+    return {
+        'type': 'button',
+        'layout': '9,0,3,1',
+        'label': f'Фильтры · {count}' if count else 'Фильтры',
+        'action': filters_action(category, filters),
+    }
+
+
+def filters_action(category, filters: 'Filters' = None, field: str = None):
+    """The filters panel, or with a field the panel choosing its value."""
+    params = {'category': category}
+    if filters is not None:
+        params.update(filters.params())
+    path = '/msx/filters' if field is None else f'/msx/filters/{field}'
+    return format_action(path, params=params, module='panel')
+
+
+def filters_panel(category, filters: 'Filters', labels: dict):
+    from models.Filters import Filters
+    items = [{
+        'label': Filters.TITLES[field],
+        'extensionLabel': labels.get(field) or Filters.ANY[field],
+        'action': filters_action(category, filters, field),
+    } for field in Filters.FIELDS]
+
+    if filters.any():
+        items.append({
+            'label': 'Сбросить фильтры',
+            'icon': 'clear',
+            'action': category_list_action(category),
+        })
+
+    return {
+        'headline': 'Фильтры',
+        'template': {
+            'enumerate': False,
+            'type': 'control',
+            'layout': '0,0,8,1',
+        },
+        'items': items,
+    }
+
+
+def filter_values_panel(category, filters: 'Filters', field: str, options: list[tuple[str, str]]):
+    """
+    Every value of one filter; choosing one opens the list with it at once. The sort has
+    a default order instead of an "any".
+    """
+    from models.Filters import Filters
+    current = filters.get(field)
+
+    choices = [] if field == 'sort' else [(None, Filters.ANY[field])]
+    choices += options
+
+    items = []
+    for value, label in choices:
+        item = {
+            'label': label,
+            'action': category_list_action(category, filters.with_value(field, value)),
+        }
+        chosen = str(value) == str(current) if value is not None else current is None
+        if field == 'sort' and current is None:
+            chosen = value == Filters.SORTS[0][0]
+        item.update(stamp(chosen))
+        if chosen:
+            item['focus'] = True
+        items.append(item)
+
+    return {
+        'type': 'list',
+        'headline': Filters.TITLES[field],
+        'template': {
+            'enumerate': False,
+            'type': 'control',
+            'layout': '0,0,4,1',
+        },
+        'items': items,
+    }
+
+
 def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None,
-            headline=None):
+            headline=None, filters: 'Filters' = None):
     resp = {
         "type": "list",
         "template": {
@@ -265,7 +355,7 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
     if page == 1 and category is not None and extra is None:
         from models.CategoryExtra import CategoryExtra
         resp['header'] = {
-            "items": [i.to_msx(category) for i in CategoryExtra.static_extras()]
+            "items": [i.to_msx(category) for i in CategoryExtra.static_extras()] + [filters_button(category, filters)]
         }
     for entry in entries:
         resp['items'].append(entry.to_msx(device_settings=device_settings))

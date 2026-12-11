@@ -1,3 +1,4 @@
+import time
 import traceback
 
 import config
@@ -60,6 +61,30 @@ class KinoPub:
             return None
         return [Category(i) for i in result['items']]
 
+    # genres and countries are the same for every account and change about never, while
+    # the filters need them for every filtered list and panel
+    REFERENCE_TTL = 24 * 60 * 60
+    _references = {}
+
+    async def _reference(self, path, params=None):
+        key = (path, tuple(sorted((params or {}).items())))
+        cached = KinoPub._references.get(key)
+        if cached is not None and time.monotonic() - cached[0] < self.REFERENCE_TTL:
+            return cached[1]
+        result = await self.api(path, params=params)
+        if result is None or not isinstance(result.get('items'), list):
+            return None
+        KinoPub._references[key] = (time.monotonic(), result['items'])
+        return result['items']
+
+    async def get_genre_list(self, category=None):
+        """Genres as {id, title}, for the type when given."""
+        return await self._reference('/genres', {'type': category} if category is not None else None)
+
+    async def get_countries(self):
+        """Countries as {id, title}, alphabetically."""
+        return await self._reference('/countries')
+
     async def get_genres(self, category=None):
         # aiohttp refuses None as a query value
         params = {'type': category} if category is not None else None
@@ -68,7 +93,7 @@ class KinoPub:
             return None
         return [Genre(i) for i in result['items']]
 
-    async def get_content(self, category=None, page=1, extra=None, genre=None, sort=None):
+    async def get_content(self, category=None, page=1, extra=None, genre=None, sort=None, country=None, year=None):
         path = '/items'
         if extra is not None:
             path += f'/{extra}'
@@ -79,6 +104,10 @@ class KinoPub:
             params['genre'] = genre
         if sort is not None:
             params['sort'] = sort
+        if country is not None:
+            params['country'] = country
+        if year is not None:
+            params['year'] = year
         result = await self.api(path, params=params)
         if result is None:
             return []

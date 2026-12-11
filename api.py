@@ -15,6 +15,7 @@ import config
 from models.Category import Category
 from models.Content import Content
 from models.Device import Device
+from models.Filters import Filters
 from models.KinoPub import KinoPub
 from models.Playable import Playable
 from models.SubtitleTrack import SubtitleTrack
@@ -196,12 +197,61 @@ async def check_registration(request: Request):
 async def category(request: Request):
     page = int(request.query_params.get('page'))
     cat = request.query_params.get('category')
+    # fresh, hot or popular: lists of their own that take no filters
     extra = request.query_params.get('extra')
-    genre = request.query_params.get('genre')
-    sort = request.query_params.get('sort')
-    result = await request.state.device.kp.get_content(category=cat, page=page, extra=extra, genre=genre, sort=sort)
-    result = msx.content(result, cat, page, extra=(extra or genre), device_settings=request.state.device.settings)
-    return result
+    filters = Filters.from_query(request.query_params)
+    kp = request.state.device.kp
+
+    result = await kp.get_content(
+        category=cat, page=page, extra=extra, genre=filters.get('genre'), sort=filters.get('sort'),
+        country=filters.get('country'), year=filters.get('year')
+    )
+
+    headline = None
+    # the paging plugin takes everything but the items from the first page only
+    if page == 1 and filters.any():
+        labels = await filter_labels(kp, cat, filters)
+        headline = ' · '.join(labels[field] for field in Filters.FIELDS if field in labels)
+
+    return msx.content(result, cat, page, extra=extra, device_settings=request.state.device.settings,
+                       headline=headline, filters=filters)
+
+
+async def filter_labels(kp: KinoPub, category, filters: Filters) -> dict:
+    """The filters' values as the user reads them, looking up only the lists needed."""
+    genres = await kp.get_genre_list(category) if filters.get('genre') else None
+    countries = await kp.get_countries() if filters.get('country') else None
+    return filters.labels(genres=genres, countries=countries)
+
+
+@app.get(ENDPOINT + '/filters')
+async def filters_panel(request: Request):
+    category = request.query_params.get('category')
+    if not category:
+        return msx.nothing_found('Фильтры есть только у разделов каталога.')
+    filters = Filters.from_query(request.query_params)
+    labels = await filter_labels(request.state.device.kp, category, filters)
+    return msx.filters_panel(category, filters, labels)
+
+
+@app.get(ENDPOINT + '/filters/{field}')
+async def filter_values_panel(request: Request, field: str):
+    category = request.query_params.get('category')
+    if not category or field not in Filters.FIELDS:
+        return msx.nothing_found('Такого фильтра нет.')
+    filters = Filters.from_query(request.query_params)
+    kp = request.state.device.kp
+
+    if field == 'sort':
+        options = Filters.SORTS
+    elif field == 'year':
+        options = Filters.years()
+    elif field == 'genre':
+        options = [(str(g['id']), g['title']) for g in await kp.get_genre_list(category) or []]
+    else:
+        options = [(str(c['id']), c['title']) for c in Filters.ordered_countries(await kp.get_countries() or [])]
+
+    return msx.filter_values_panel(category, filters, field, options)
 
 
 @app.get(ENDPOINT + '/genres')

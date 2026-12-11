@@ -7,7 +7,8 @@ class CategoryExtra:
         lambda: {'title': 'Свежие', 'layout': '0,0,3,1', 'path': '/msx/category', 'params': {'extra': 'fresh', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'title': 'Горячие', 'layout': '3,0,3,1', 'path': '/msx/category', 'params': {'extra': 'hot', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
         lambda: {'title': 'Популярные', 'layout': '6,0,3,1', 'path': '/msx/category', 'params': {'extra': 'popular', 'page': '{PAGE}'}, 'interaction': f'{config.MSX_HOST}/paging.html'},
-        lambda: {'title': 'Жанры', 'layout': '9,0,3,1', 'path': '/msx/genres'},
+        # the fourth place, 9,0,3,1, is the filters button (msx.filters_button), which
+        # took over from a genres list: the genre is one of the filters now
     ]
 
     COLLECTION_EXTRAS = [
