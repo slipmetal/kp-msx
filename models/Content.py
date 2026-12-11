@@ -77,6 +77,9 @@ class Content:
             #"action": msx.format_action('/msx/content', params={'content_id': self.id}, module='panel')
             "action": msx.format_action('/msx/content', params={'content_id': self.id}, module='content')
         }
+        if self.media is not None and (progress := self.media.progress()) is not None:
+            entry['progress'] = progress
+
         if self.media is not None and self.media.season > 0:
             entry['titleFooter'] = self.media.to_subtitle()
         else:

@@ -675,18 +675,40 @@ def resolve_action(params: dict):
     return 'video:resolve:' + format_action('/msx/resolve', params=params)
 
 
+# where the player tells /msx/marktime how far playback got: pausing, stopping and each
+# quartile, so that a TV switched off mid-film still left a recent position behind
+POSITION_SYNC_TRIGGERS = ('pause', 'stop', 'first_quartile', 'midpoint', 'third_quartile')
+
+
+def position_sync_properties(params: dict) -> dict:
+    """
+    Triggers sending the playback position to Kinopub. execute:service:video: attaches the
+    position, service runs it beside any other server action and silent keeps a failed
+    one from interrupting the film; all of it needs MSX 0.1.167.
+    """
+    action = 'execute:service:video:silent:' + format_action('/msx/marktime', params=params)
+    return {f'trigger:{key}': action for key in POSITION_SYNC_TRIGGERS}
+
+
 def subtitle_properties(subtitles: list['SubtitleTrack']) -> dict:
     """The subtitle tracks for the html5x player, which the alternative player is."""
     return {f'html5x:subtitle:{track.lang}:{track.lang.upper()}': track.url for track in subtitles if track.url}
 
 
-def resolved_video(video_url, device_settings: 'DeviceSettings' = None, subtitles: list['SubtitleTrack'] = None):
+def resolved_video(video_url, device_settings: 'DeviceSettings' = None, subtitles: list['SubtitleTrack'] = None,
+                   resume_position: str = None):
     data = {'url': player_target(video_url, device_settings=device_settings)}
 
     # properties in a resolve response extend the item's own since MSX 0.1.145; the page
-    # carries the same tracks, these are just as fresh as the video link
+    # carries the same values, these are as fresh as the link: a page cached on the TV
+    # still knows the position from when it was loaded
+    properties = {}
     if subtitles and device_settings is not None and device_settings.alternative_player:
-        data['properties'] = subtitle_properties(subtitles)
+        properties.update(subtitle_properties(subtitles))
+    if resume_position is not None and device_settings is not None and device_settings.syncs_position():
+        properties['resume:position'] = resume_position
+    if properties:
+        data['properties'] = properties
 
     return {'response': {'status': 200, 'data': data}}
 

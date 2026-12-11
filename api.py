@@ -1,3 +1,4 @@
+import json
 import traceback
 from contextlib import asynccontextmanager
 
@@ -66,6 +67,14 @@ def is_server_action(request):
     return request.method == 'POST'
 
 
+def msx_version(request):
+    """The MSX app version from the `v` parameter, as a comparable tuple, or None."""
+    try:
+        return tuple(int(part) for part in request.query_params.get('v', '').split('.'))
+    except ValueError:
+        return None
+
+
 def extract_real_ip(request):
     real_ip = request.headers.get("cf-connecting-ip")
     if real_ip is None:
@@ -97,6 +106,8 @@ async def auth(request: Request, call_next):
             request.state.device = await Device.create(device_id)
         if request.state.device is not None and request.state.device.user_agent is None and (ua := request.headers.get('user-agent')) is not None:
             await request.state.device.update_user_agent(ua)
+        if request.state.device is not None:
+            request.state.device.settings.client_version = msx_version(request)
 
         try:
             real_ip = extract_real_ip(request)
@@ -390,7 +401,35 @@ async def resolve_video(request: Request):
         return msx.resolve_error('Почему-то нет видео')
 
     subtitles = [SubtitleTrack(s) for s in links.get('subtitles') or []]
-    return msx.resolved_video(url, device_settings=request.state.device.settings, subtitles=subtitles)
+    return msx.resolved_video(url, device_settings=request.state.device.settings, subtitles=subtitles,
+                              resume_position=playable.resume_position())
+
+
+@app.post(ENDPOINT + '/marktime')
+async def marktime(request: Request):
+    """
+    Where playback stopped, sent by the position sync triggers. MSX posts JSON under a
+    form content type, and execute:service:video: puts the position in video.data.
+    """
+    params = request.query_params
+    try:
+        body = json.loads(await request.body() or b'null')
+    except ValueError:
+        body = None
+
+    position = None
+    if isinstance(body, dict) and isinstance(video_info := body.get('video'), dict):
+        position = (video_info.get('data') or {}).get('position')
+
+    # a serial's episode is the api's video number within the season
+    video = params.get('episode') or params.get('video')
+    if position is None or video is None:
+        return msx.empty_response()
+
+    await request.state.device.kp.mark_time(
+        params.get('content_id'), time=int(position), video=video, season=params.get('season')
+    )
+    return msx.empty_response()
 
 
 @app.post(ENDPOINT + '/toggle_subscription')

@@ -137,7 +137,7 @@ class KinoPub:
         result = await self.api(f'/history', {'page': page})
         if result is None:
             return None
-        return [Content(i['item'], Media(i['media'])) for i in result['history']]
+        return [Content(i['item'], Media(i['media'], time=i.get('time'))) for i in result['history']]
 
     async def get_watching(self, subscribed=0):
         result = await self.api(f'/watching/serials', {'subscribed': subscribed})
@@ -176,6 +176,13 @@ class KinoPub:
         if video is not None:
             params['video'] = video
         await self.api(f'/watching/toggle', params)
+
+    async def mark_time(self, content_id, time, video, season=None):
+        """Where playback of a video stopped, in seconds; `video` is the episode number for a serial."""
+        params = {'id': content_id, 'video': video, 'time': time}
+        if season is not None:
+            params['season'] = season
+        await self.api('/watching/marktime', params)
 
     async def toggle_subscription(self, content_id):
         await self.api('/watching/togglewatchlist', {'id': content_id})

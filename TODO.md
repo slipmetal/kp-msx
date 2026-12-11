@@ -69,13 +69,13 @@
 ## Новые возможности из API
 
 ### Главное
-- [ ] Синхронизация позиции с Kinopub:
-  - [ ] отправка: `/watching/marktime?id=&video=&time=[&season=]` по `trigger:stop`/`trigger:pause`
-        через `execute:video:{URL}` (MSX 0.1.167+);
-  - [ ] загрузка: `/watching?id=` (`time`/`status` по сериям) в `resume:position` (MSX 0.1.111);
-  - [ ] полоски `progress` (MSX 0.1.70) в «Истории» и в списках серий, по `time` из `/history`
-        и `duration` видео;
-  - [ ] «просмотрено» ставить по `trigger:complete`/`ending`, а не по `trigger:ready`.
+- [x] Синхронизация позиции с Kinopub:
+  - [x] отправка: `/watching/marktime?id=&video=&time=[&season=]` на паузе, остановке и четвертях видео
+        через `execute:service:video:silent:` → `/msx/marktime` (только для MSX 0.1.167+, по параметру `v`);
+  - [x] загрузка: `watching.time` видео в `resume:position` на странице и свежая в ответе resolve
+        (только для 0.1.167+; у старых клиентов остаётся локальная позиция);
+  - [x] полоски `progress` (MSX 0.1.70) в «Истории», в списках серий и видео многосерийного фильма;
+  - [x] «просмотрено» ставится на 90% (`trigger:90%`), а не по `trigger:ready`.
 - [ ] «Похожие» на странице фильма: `/items/similar?id=`.
 - [ ] «Я смотрю»: добавить `/watching/movies` и `/watching/serials?subscribed=0`, показать «N из M»
       по `total`/`watched`/`new`.

@@ -24,6 +24,8 @@ class Season:
                 'focus': not episode.watched,
                 'properties': episode.msx_properties(device_settings=device_settings),
             }
+            if (progress := episode.progress()) is not None:
+                entry['progress'] = progress
             items.append(entry)
         return items
 

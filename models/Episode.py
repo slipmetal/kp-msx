@@ -17,8 +17,6 @@ class Episode(Playable):
         self.n = data.get('number')
         self.title = data.get('title')
 
-        self.watched = data.get('watched') == 1
-
     def menu_title(self):
         result = f'{self.n}. {self.title}'
         return result

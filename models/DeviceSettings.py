@@ -19,6 +19,20 @@ class DeviceSettings:
         self.poster_proxy = data.get('poster_proxy', None)
         self.server = data.get('server', msx.LENNY)
 
+        # the MSX version of the request being served, from the `v` parameter MSX appends
+        # to every JSON request; per request, never stored
+        self.client_version = None
+
+    # execute:service:video:silent: is an internal action, only guaranteed from 0.1.167
+    POSITION_SYNC_VERSION = (0, 1, 167)
+
+    def syncs_position(self):
+        """
+        Whether this client sends its playback position to Kinopub. Only then is Kinopub's
+        position the one to resume from: an older client keeps its own local resume.
+        """
+        return self.client_version is not None and self.client_version >= self.POSITION_SYNC_VERSION
+
     def to_dict(self):
         return {
             'menu_blacklist': self.menu_blacklist,

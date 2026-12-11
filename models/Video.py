@@ -18,16 +18,15 @@ class Video(Playable):
         self.title = data.get('title')
         # the watching api addresses videos by their 1-based number
         self.n = data.get('number') or n
-        # the api keeps the watched state per video (-1 never, 0 started, 1 watched),
-        # not on the item itself
-        self.watched = data.get('watched') == 1
 
-    def to_multivideo_entry(self, device_settings: 'DeviceSettings'=None) -> 'SubtitleTrack':
+    def to_multivideo_entry(self, device_settings: 'DeviceSettings' = None) -> dict:
         entry = {
             "label": self.title,
             'action': self.msx_action(device_settings=device_settings),
             'properties': self.msx_properties(device_settings=device_settings),
         }
+        if (progress := self.progress()) is not None:
+            entry['progress'] = progress
         return entry
 
 
