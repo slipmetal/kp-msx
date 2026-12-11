@@ -47,6 +47,9 @@ class Content:
             self.seasons = [Season(i, self.id) for i in seasons]
 
         self.new_episodes = data.get('new')
+        # the watching lists count episodes; elsewhere `watched` is a state, not a count
+        self.total_episodes = data.get('total')
+        self.watched_episodes = data.get('watched') if self.total_episodes is not None else None
 
         self.trailer = (data.get('trailer') or {}).get('url')
 
@@ -90,6 +93,8 @@ class Content:
                 entry['titleFooter'] += f' {{ico:calendar-month}} {self.year}'
             if self.new_episodes is not None:
                 entry['titleFooter'] += f' {{ico:new-releases}} {self.new_episodes}'
+            if self.total_episodes:
+                entry['titleFooter'] += f' {{ico:playlist-play}} {self.watched_episodes or 0}/{self.total_episodes}'
             if self.is_4k:
                 entry['titleFooter'] += f' {{ico:4k}}'
 
@@ -141,6 +146,17 @@ class Content:
 
         return button
 
+
+    SIMILAR_BUTTON_ID = "similar_button"
+
+    def to_similar_button(self):
+        return {
+            "id": self.SIMILAR_BUTTON_ID,
+            "type": "button",
+            "layout": "7,5,1,1",
+            "label": "{ico:msx-white:video-library}",
+            'action': msx.format_action('/msx/similar', params={'content_id': self.id, 'title': self.title}, module='content'),
+        }
 
     def to_trailer_button(self, qty=0, device_settings: 'DeviceSettings' = None, in_content=False):
         props = {
@@ -244,6 +260,8 @@ class Content:
 
         if self.trailer:
             buttons.append(self.to_trailer_button(in_content=True, device_settings=device_settings))
+
+        buttons.append(self.to_similar_button())
 
         watch_button = {
             "id": self.WATCH_BUTTON_ID,

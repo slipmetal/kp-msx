@@ -120,9 +120,16 @@ def sad_screen():
 
 
 def does_not_exist():
+    return nothing_found(
+        'Этот контент сейчас недоступен. Возможно, он когда-то снова появится и будет доступен, но никто не знает, когда.'
+    )
+
+
+def nothing_found(text, headline=SAD_LENNY):
+    # a page needs a selectable item to be shown at all, hence the back button
     return {
         "type": "pages",
-        "headline": SAD_LENNY,
+        "headline": headline,
         "pages": [
             {
                 "items": [
@@ -130,7 +137,7 @@ def does_not_exist():
                         "type": "space",
                         "layout": "0,0,6,2",
                         "title": 'Ничего не нашлось',
-                        "titleFooter": 'Этот контент сейчас недоступен. Возможно, он когда-то снова появится и будет доступен, но никто не знает, когда.'
+                        "titleFooter": text
                     },
                     {
                         "type": "button",
@@ -233,7 +240,8 @@ def restart():
     }
 
 
-def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None):
+def content(entries, category, page, extra=None, decompress=None, device_settings: 'DeviceSettings' = None,
+            headline=None):
     resp = {
         "type": "list",
         "template": {
@@ -248,6 +256,9 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
     if decompress is not None:
         resp['template']['decompress'] = decompress
 
+    if headline is not None:
+        resp['headline'] = headline
+
     if page == 1 and category is not None and extra is None:
         from models.CategoryExtra import CategoryExtra
         resp['header'] = {
@@ -256,6 +267,41 @@ def content(entries, category, page, extra=None, decompress=None, device_setting
     for entry in entries:
         resp['items'].append(entry.to_msx(device_settings=device_settings))
 
+    return resp
+
+
+WATCHING_KINDS = {
+    # kind: (button label, what an empty list says)
+    'subscribed': ('Подписки', 'Нет сериалов с подпиской и новыми сериями.'),
+    'serials': ('Все сериалы', 'Нет сериалов с непросмотренными сериями.'),
+    'movies': ('Фильмы', 'Нет начатых и недосмотренных фильмов.'),
+}
+
+
+def watching(entries, kind, device_settings: 'DeviceSettings' = None) -> dict:
+    """The «Я смотрю» list, with a header switching between its kinds."""
+    resp = content(entries, None, 1, device_settings=device_settings)
+
+    header = []
+    for i, (key, (label, _)) in enumerate(WATCHING_KINDS.items()):
+        button = {
+            'type': 'button',
+            'layout': f'{i * 4},0,4,1',
+            'label': label,
+            'action': format_action('/msx/watching', params={'kind': key}, module='content'),
+        }
+        if key == kind:
+            button.update(stamp(True))
+        header.append(button)
+    resp['header'] = {'items': header}
+
+    if not resp['items']:
+        # an empty templated list would leave nothing to say why it is empty
+        resp['items'].append({
+            'title': WATCHING_KINDS[kind][1],
+            'truncation': 'title',
+            'action': '[]',
+        })
     return resp
 
 

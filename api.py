@@ -256,6 +256,16 @@ async def content(request: Request):
     )
 
 
+@app.get(ENDPOINT + '/similar')
+async def similar(request: Request):
+    title = request.query_params.get('title')
+    headline = f'Похожие на «{title}»' if title else 'Похожие'
+    result = await request.state.device.kp.get_similar(request.query_params.get('content_id'))
+    if not result:
+        return msx.nothing_found('Для этого фильма Kinopub не знает похожих.', headline=headline)
+    return msx.content(result, None, 1, device_settings=request.state.device.settings, headline=headline)
+
+
 @app.get(ENDPOINT + '/multivideo')
 async def content_multivideo(request: Request):
     result = await request.state.device.kp.get_single_content(request.query_params.get('content_id'))
@@ -322,9 +332,16 @@ async def history(request: Request):
 
 @app.get(ENDPOINT + '/watching')
 async def watching(request: Request):
-    result = await request.state.device.kp.get_watching(subscribed=1)
-    result = msx.content(result, "watching", 0, extra='wtf', device_settings=request.state.device.settings)
-    return result
+    kind = request.query_params.get('kind')
+    if kind not in msx.WATCHING_KINDS:
+        kind = 'subscribed'
+
+    kp = request.state.device.kp
+    if kind == 'movies':
+        result = await kp.get_watching_movies()
+    else:
+        result = await kp.get_watching(subscribed=1 if kind == 'subscribed' else 0)
+    return msx.watching(result or [], kind, device_settings=request.state.device.settings)
 
 
 @app.get(ENDPOINT + '/collections')

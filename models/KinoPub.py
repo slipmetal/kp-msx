@@ -100,6 +100,13 @@ class KinoPub:
             return None
         return Content(result['item'])
 
+    async def get_similar(self, content_id):
+        """Items like the given one, movies and serials mixed; one unpaginated list."""
+        result = await self.api('/items/similar', params={'id': content_id})
+        if result is None:
+            return []
+        return [Content(i) for i in result.get('items') or []]
+
     async def get_media_links(self, media_id):
         """Fresh file links and subtitles of one video or episode, by its media id."""
         return await self.api('/items/media-links', params={'mid': media_id})
@@ -140,7 +147,15 @@ class KinoPub:
         return [Content(i['item'], Media(i['media'], time=i.get('time'))) for i in result['history']]
 
     async def get_watching(self, subscribed=0):
+        """Serials with unwatched episodes; subscribed=1 keeps only the ones on the watchlist."""
         result = await self.api(f'/watching/serials', {'subscribed': subscribed})
+        if result is None:
+            return None
+        return [Content(i) for i in result['items']]
+
+    async def get_watching_movies(self):
+        """Movies started but not finished."""
+        result = await self.api('/watching/movies')
         if result is None:
             return None
         return [Content(i) for i in result['items']]
