@@ -36,12 +36,10 @@ class Content:
         if self.bookmarks is not None and isinstance(self.bookmarks, list):
             self.bookmarks = [Folder(i).id for i in self.bookmarks]
 
-        self.watched = data.get('watched') == 1
-
         self.videos = None
 
         if (videos := data.get('videos')) is not None:
-           self.videos = [Video(i, self.id, self.title) for i in videos]
+           self.videos = [Video(v, self.id, self.title, n) for n, v in enumerate(videos, start=1)]
 
         self.seasons = None
 

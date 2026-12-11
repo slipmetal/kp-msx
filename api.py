@@ -160,12 +160,15 @@ async def registration(request: Request):
 
 @app.post(ENDPOINT + '/check_registration')
 async def check_registration(request: Request):
+    silent = request.query_params.get('silent') == 'true'
     result = await KinoPub.check_registration(request.state.device.code)
-    if result is None:
-        if request.query_params.get('silent') == 'true':
-            return msx.delay_registration_check()
-        else:
-            return msx.code_not_entered()
+    error = result.get('error')
+    if error == KinoPub.AUTHORIZATION_PENDING:
+        return msx.delay_registration_check() if silent else msx.code_not_entered()
+    if error is not None:
+        # an expired or rejected code never turns into tokens: reloading the registration
+        # screen asks the api for a new one
+        return msx.registration_expired(silent)
     await request.state.device.update_tokens(result['access_token'], result['refresh_token'])
     await request.state.device.notify()
     return msx.restart()
@@ -329,21 +332,37 @@ async def play(request: Request):
     content_id = request.query_params.get('content_id')
     season = request.query_params.get('season')
     episode = request.query_params.get('episode')
-    result = await request.state.device.kp.get_single_content(request.query_params.get('content_id'))
+    video = request.query_params.get('video')
+    result = await request.state.device.kp.get_single_content(content_id)
+    if result is None:
+        return msx.empty_response()
 
+    # /watching/toggle flips the state, so it is only called for something not yet watched
     if season is not None and episode is not None:
-        for _season in result.seasons:
+        for _season in result.seasons or []:
             if _season.n != int(season):
                 continue
             for _episode in _season.episodes:
                 if _episode.n == int(episode):
                     if not _episode.watched:
-                        await request.state.device.kp.toggle_watched(content_id, season, episode)
+                        await request.state.device.kp.toggle_watched(content_id, season=season, video=episode)
                     break
             break
-    else:
-        if not result.watched:
-            await request.state.device.kp.toggle_watched(content_id)
+    elif result.videos:
+        # actions rendered before videos carried their number have none; for a single
+        # video that can only mean the first one, for several it cannot be told apart
+        if video is not None:
+            n = int(video)
+        elif len(result.videos) == 1:
+            n = result.videos[0].n
+        else:
+            return msx.empty_response()
+
+        for _video in result.videos:
+            if _video.n == n:
+                if not _video.watched:
+                    await request.state.device.kp.toggle_watched(content_id, video=n)
+                break
 
     return msx.empty_response()
 

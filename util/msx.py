@@ -199,6 +199,18 @@ def code_not_entered():
         }
     }
 
+def registration_expired(silent=False):
+    action = 'reload:content'
+    if not silent:
+        action = '[reload:content|warn:Код больше не действует. На экране новый код, введите его.]'
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': action}
+        }
+    }
+
+
 def delay_registration_check():
     return {
         'response': {

@@ -1,0 +1,92 @@
+# TODO
+
+Находки сверки сервера с форматом MSX (репозиторий msx-knowledge-base) и с Kinopub API 1.3
+(https://kinoapi.com/). Всё найдено чтением кода и документации, на живом API не проверялось:
+пункты с пометкой «проверить» сначала стоит подтвердить реальным ответом.
+
+## Баги: Kinopub API
+
+- [x] После refresh токена POST повторяется как GET: `models/KinoPub.py:45` вызывает
+      `self.api(path, params=params)` без `method`. Ломаются `bookmarks/toggle-item`, `bookmarks/create`,
+      `device/notify` и настройки устройства, если на них придёт 401. Повтор не ограничен:
+      если после refresh снова 401, будет бесконечный цикл.
+- [x] Refresh идёт на `/oauth2/device` (`KinoPub.py:235`), а по документации нужен
+      `POST /oauth2/token?grant_type=refresh_token`.
+- [x] Отметка «просмотрено» у фильмов, вероятно, переключается туда-обратно: `Content.watched` читается
+      из `watched` самого item (`models/Content.py:39`), а по документации `watched` (-1/0/1) есть
+      только у `videos[]`. Тогда `api.py:345` вызывает `/watching/toggle` при каждом запуске
+      (на живом API не проверено, исправлено по документации).
+- [x] `check_registration` считает любую ошибку «код ещё не введён» (`KinoPub.py:222`). Некритична только
+      `authorization_pending`, остальные (например, протухший код) должны вести к запросу нового кода.
+
+## Риски: Kinopub API
+
+- [ ] Ссылки на видео берутся из `/items/{id}`. По документации `nolinks` станет `1` по умолчанию,
+      а потом ссылки будут только в `/items/media-links?mid=`. Перевести `Playable` на media-links.
+- [ ] `models/Playable.py:26` сортирует по `quality_id`, которого по документации в item-файлах нет
+      (оно есть только в media-links). Без него будет TypeError на `None < None`.
+- [ ] `Playable.py:29` берёт `url[PROTOCOL]` (по умолчанию `hls4`), а в примере item-файла есть только
+      `http`/`hls`, так что без ключа будет KeyError. Нужен fallback.
+- [ ] `/items/fresh|hot|popular`: по документации `page=0` по умолчанию, а paging.js начинает с 1.
+      Возможно, теряется первая страница (проверить).
+- [ ] По документации токен передаётся GET-параметром `access_token`, а параметры POST — в query или форме.
+      Мы шлём `Authorization: Bearer` и JSON-тело. Сейчас работает, но это не по документации.
+- [ ] `get_genres(None)` передаёт в aiohttp `{'type': None}`, а это вызывает TypeError.
+
+## Формат MSX
+
+- [ ] `refocus: 1` в меню (`util/msx.py:81`) игнорируется без `flag` на Menu Root, а у пунктов меню нет `id`.
+- [ ] `restore: False` на пункте `settings_screen` (`msx.py:485`): у Content Item такого свойства нет.
+- [ ] `position: "context:context1"` на элементах (`msx.py:500`, `:546`): у Content Item такого свойства нет,
+      это свойство страниц-вставок (`inserts`). Работает случайно, потому что элемент стоит последним.
+- [ ] Исключение в любом эндпоинте возвращает гибрид меню и контента (`api.py:104`). Для `execute:`-эндпоинтов
+      (POST) нужна обёртка `{"response": {"status": 500, "message": "..."}}` с HTTP 200.
+- [ ] Ответ на пустой `id` (`api.py:72`) в формате `execute` уходит и на GET-запросы контента.
+- [ ] Проверка версии опирается на `{ID}` (MSX 0.1.142+), а клиент использует внутренние действия
+      (`delay:`, `back`, `settings`, `player:*`, `panel:request:player:options`), которые по KB гарантированы
+      только с 0.1.167+. Плюс `progress:display` требует 0.1.161, а `stamp` — 0.1.146.
+      Проверять параметр `v=0.1.xxx`, который MSX добавляет к запросам.
+- [ ] Поиск через стандартный `input.html`: по KB он подставляет только `{INPUT}`, не `{ID}`. Проверить,
+      что `/msx/search` получает настоящий id. Подстановку `{ID}` в URL у `execute:` KB тоже не подтверждает.
+- [ ] `launcher.color: "none"` не является валидным цветом.
+- [ ] `"headline": "Template"` в `already_registered` (`msx.py:147`) остался от заготовки.
+- [ ] Повторяющиеся имена функций в `api.py` (`category`, `subtitle_editor`, `toggle_menu_entry`).
+
+## Новые возможности из API
+
+### Главное
+- [ ] Синхронизация позиции с Kinopub:
+  - [ ] отправка: `/watching/marktime?id=&video=&time=[&season=]` по `trigger:stop`/`trigger:pause`
+        через `execute:video:{URL}` (MSX 0.1.167+);
+  - [ ] загрузка: `/watching?id=` (`time`/`status` по сериям) в `resume:position` (MSX 0.1.111);
+  - [ ] полоски `progress` (MSX 0.1.70) в «Истории» и в списках серий, по `time` из `/history`
+        и `duration` видео;
+  - [ ] «просмотрено» ставить по `trigger:complete`/`ending`, а не по `trigger:ready`.
+- [ ] «Похожие» на странице фильма: `/items/similar?id=`.
+- [ ] «Я смотрю»: добавить `/watching/movies` и `/watching/serials?subscribed=0`, показать «N из M»
+      по `total`/`watched`/`new`.
+- [ ] Подписка и профиль: `/user` (`subscription.days`/`end_time`, `profile.name`) в настройках
+      или в `extension` меню.
+- [ ] Кнопка «Выйти»: `POST /device/unlink` и удаление записи из базы. Управление устройствами через
+      `GET /device` и `POST /device/{id}/remove`.
+
+### Каталог и фильтры
+- [ ] Фильтры `/items`: `country` (`/countries`), `year` (диапазон), `finished`, `quality`
+      (`/references/video-quality`), `letter`, `actor`/`director`, сортировки `rating-`/`views-`/`year-`/
+      `watchers-`. Удобно повесить на `options` (MSX 0.1.120).
+- [ ] Поиск: `sectioned=1` (результаты по типам) и фильтр `type`.
+- [ ] Поиск подборок по названию: `/collections?title=`.
+
+### Страница фильма
+- [ ] Показать `countries`, `genres`, `duration`, оба рейтинга (IMDb и КиноПоиск), `views`, озвучки
+      (`audios[].type`/`author`, `langs`, `ac3`), количество субтитров, `finished`, `tracklist` у концертов.
+- [ ] Лайк/дизлайк: `/items/vote?id=&like=1|0`, обновление через `update:content:{ID}`.
+- [ ] Комментарии: `/items/comments?id=` в панели.
+- [ ] Выбор качества и звука перед запуском через `/items/media-links?mid=`.
+
+### Управление
+- [ ] «Убрать из истории»: `/history/clear-for-item|season|media` на `options` элемента.
+- [ ] Закладки: свои папки (`bookmarks/create` с вводом названия через `input.html`),
+      `remove-folder`, `remove-item` (удалить из всех папок).
+- [ ] Настройки устройства: `streamingType` (`/references/streaming-type`) вместо env `PROTOCOL`,
+      `supportSsl`, а текущие значения читать из `GET /device/{id}/settings`, а не из нашей базы.

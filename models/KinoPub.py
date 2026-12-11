@@ -20,7 +20,7 @@ class KinoPub:
         self.real_ip = None
         self.user_agent = user_agent
 
-    async def api(self, path, params=None, method='GET'):
+    async def api(self, path, params=None, method='GET', reauthorize=True):
         headers = {'Authorization': 'Bearer ' + self.token, 'Accept-Encoding': 'br'}
 
         if self.real_ip is not None:
@@ -39,18 +39,17 @@ class KinoPub:
                     idempotent=False
                 )
 
-            if response.status == 401:
-                reauth_result = await self.refresh_tokens()
-                if reauth_result:
-                    return await self.api(path, params=params)
-                else:
-                    return None
-
             if response.status == 404:
                 return None
 
-            result = await response.json()
-            return result
+            if response.status != 401:
+                return await response.json()
+
+        # one refresh per call: a token the api still turns down after a successful refresh
+        # would otherwise refresh and retry forever
+        if reauthorize and await self.refresh_tokens():
+            return await self.api(path, params=params, method=method, reauthorize=False)
+        return None
 
     async def get_content_categories(self):
         result = await self.api('/types')
@@ -163,12 +162,12 @@ class KinoPub:
     async def notify(self, device_id):
         await self.api(f'/device/notify', {'title': "KP-MSX", 'hardware': LENNY, 'software': device_id}, method='POST')
 
-    async def toggle_watched(self, content_id, season=None, episode=None):
+    async def toggle_watched(self, content_id, season=None, video=None):
         params = {'id': content_id}
         if season is not None:
             params['season'] = season
-        if episode is not None:
-            params['video'] = episode
+        if video is not None:
+            params['video'] = video
         await self.api(f'/watching/toggle', params)
 
     async def toggle_subscription(self, content_id):
@@ -205,8 +204,15 @@ class KinoPub:
             result = await response.json()
             return result['user_code'], result['code']
 
+    # the only device flow error that means "keep polling"; every other one is final
+    AUTHORIZATION_PENDING = 'authorization_pending'
+
     @staticmethod
     async def check_registration(code):
+        """
+        Returns the token response, or the error response with its `error` field: the
+        caller tells a code still waiting for the user from one that can never succeed.
+        """
         params = {
             'grant_type': 'device_token',
             'client_id': config.KP_CLIENT_ID,
@@ -218,10 +224,7 @@ class KinoPub:
                 lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params),
                 idempotent=False
             )
-            result = await response.json()
-            if result.get('error') is not None:
-                return None
-            return result
+            return await response.json()
 
     async def refresh_tokens(self):
         params = {
@@ -232,7 +235,7 @@ class KinoPub:
         }
         async with http.session() as s:
             response = await http.request(
-                lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/device', params=params),
+                lambda: s.post(f'{config.KP_API_DOMAIN}/oauth2/token', params=params),
                 idempotent=False
             )
             result = await response.json()
