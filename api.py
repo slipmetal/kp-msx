@@ -405,6 +405,9 @@ async def resolve_video(request: Request):
                               resume_position=playable.resume_position())
 
 
+MIN_MARKED_POSITION = 10
+
+
 @app.post(ENDPOINT + '/marktime')
 async def marktime(request: Request):
     """
@@ -419,17 +422,36 @@ async def marktime(request: Request):
 
     position = None
     if isinstance(body, dict) and isinstance(video_info := body.get('video'), dict):
-        position = (video_info.get('data') or {}).get('position')
+        position = playback_position(video_info)
 
     # a serial's episode is the api's video number within the season
     video = params.get('episode') or params.get('video')
-    if position is None or video is None:
+    # leaving within the first seconds is not worth a position, and would overwrite a real
+    # one from another device with next to zero
+    if position is None or position < MIN_MARKED_POSITION or video is None:
         return msx.empty_response()
 
     await request.state.device.kp.mark_time(
         params.get('content_id'), time=int(position), video=video, season=params.get('season')
     )
     return msx.empty_response()
+
+
+def playback_position(video_info: dict):
+    """
+    Seconds into the video from the info execute:service:video: attaches. By the time the
+    stop trigger fires, which is how leaving the player ends, the player has already
+    reset its data to position and duration 0; MSX's own resume record still holds the
+    last position then, as a share of the duration.
+    """
+    data = video_info.get('data') or {}
+    if data.get('position'):
+        return data['position']
+
+    resume = video_info.get('resume') or {}
+    if resume.get('duration') and resume.get('progress') is not None and resume['progress'] >= 0:
+        return resume['progress'] * resume['duration']
+    return None
 
 
 @app.post(ENDPOINT + '/toggle_subscription')
