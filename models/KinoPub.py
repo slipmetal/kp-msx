@@ -196,6 +196,16 @@ class KinoPub:
             return None
         return [Content(i['item'], Media(i['media'], time=i.get('time'))) for i in result.get('history') or []]
 
+    # what /history/clear-for-* takes the id of
+    HISTORY_SCOPES = ('media', 'season', 'item')
+
+    async def clear_history(self, scope, id):
+        """Takes a video or episode (media), a season or a whole item out of the history."""
+        if scope not in self.HISTORY_SCOPES:
+            raise ValueError(scope)
+        # the id goes in the query string, as the docs show it, not in the body
+        await self.api(f'/history/clear-for-{scope}?id={int(id)}', method='POST')
+
     async def get_watching(self, subscribed=0):
         """Serials with unwatched episodes; subscribed=1 keeps only the ones on the watchlist."""
         result = await self.api(f'/watching/serials', {'subscribed': subscribed})

@@ -225,6 +225,16 @@ def registration_expired(silent=False):
     }
 
 
+def history_removed():
+    # cleanup closes the options panel, reload:content shows the history without the entry
+    return {
+        'response': {
+            'status': 200,
+            'data': {'action': '[cleanup|reload:content|success:Убрано из истории]'}
+        }
+    }
+
+
 def delay_registration_check():
     return {
         'response': {

@@ -387,6 +387,32 @@ async def history(request: Request):
     return result
 
 
+@app.post(ENDPOINT + '/history/remove')
+async def history_remove(request: Request):
+    params = request.query_params
+    scope = params.get('scope')
+    kp = request.state.device.kp
+
+    if scope == 'media':
+        target = params.get('media_id')
+    elif scope == 'item':
+        target = params.get('content_id')
+    elif scope == 'season':
+        # the history knows the season's number, the api wants its id
+        content = await kp.get_single_content(params.get('content_id'), nolinks=True)
+        number = params.get('season')
+        season = next((s for s in (content.seasons or []) if str(s.n) == number), None) if content else None
+        target = season.id if season is not None else None
+    else:
+        target = None
+
+    if target is None:
+        return msx.error_response(400, 'Не удалось понять, что убрать из истории.')
+
+    await kp.clear_history(scope, target)
+    return msx.history_removed()
+
+
 @app.get(ENDPOINT + '/watching')
 async def watching(request: Request):
     kind = request.query_params.get('kind')

@@ -96,8 +96,10 @@ class Content:
         }
         if self.media is not None and (progress := self.media.progress()) is not None:
             entry['progress'] = progress
+        if self.media is not None:
+            entry['options'] = self.history_options()
 
-        if self.media is not None and self.media.season > 0:
+        if self.media is not None and (self.media.season or 0) > 0:
             entry['titleFooter'] = self.media.to_subtitle()
         else:
             entry['titleFooter'] = ''
@@ -114,6 +116,40 @@ class Content:
 
             entry['titleFooter'] = entry['titleFooter'].strip()
         return entry
+
+    def history_options(self):
+        """
+        The panel the menu button opens on a history entry (MSX 0.1.120): taking the
+        episode, its season or the whole item out of the history.
+        """
+        def remove(label, scope):
+            params = {'content_id': self.id, 'scope': scope}
+            if self.media.id is not None:
+                params['media_id'] = self.media.id
+            if self.media.season:
+                params['season'] = self.media.season
+            return {'label': label, 'icon': 'delete-outline',
+                    'action': msx.format_action('/msx/history/remove', params=params, module='execute')}
+
+        if (self.media.season or 0) > 0:
+            choices = [
+                remove(f'Убрать серию {self.media.n} из истории', 'media'),
+                remove(f'Убрать {self.media.season} сезон из истории', 'season'),
+                remove('Убрать весь сериал из истории', 'item'),
+            ]
+        else:
+            choices = [remove('Убрать из истории', 'item')]
+
+        items = [{
+            'type': 'space',
+            'layout': '0,0,8,1',
+            'title': self.title,
+            'truncation': 'title',
+        }]
+        for i, choice in enumerate(choices):
+            choice.update({'type': 'control', 'layout': f'0,{i + 1},8,1'})
+            items.append(choice)
+        return {'headline': 'История', 'items': items}
 
     def msx_action(self, device_settings: 'DeviceSettings' = None):
         if self.videos is not None:

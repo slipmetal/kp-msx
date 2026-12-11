@@ -2,6 +2,7 @@ class Media:
     """The video or episode a history entry is about, with where playback stopped."""
 
     def __init__(self, data, time=None):
+        self.id = data.get('id')
         self.title = data.get('title')
         self.n = data.get('number')
         self.season = data.get('snumber')
